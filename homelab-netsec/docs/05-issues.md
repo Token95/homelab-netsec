@@ -1,0 +1,86 @@
+# Issues Log
+
+Every real problem I hit, with the symptom, what caused it, and the fix. This is the file I'd have wanted before I started. Most of these aren't in any tutorial.
+
+---
+
+### #0 — Duo doesn't belong on wired 802.1X (design call, not a bug)
+
+I wanted Duo MFA everywhere, including port authentication. It doesn't work that way. Duo's Authentication Proxy can't do EAP-TLS, and even if it could, a phone push on every port re-auth is unusable. So NPS handles 802.1X directly with EAP-TLS and machine certs, and Duo goes in front of admin logins (firewall, switch, VPN, RDP). That's also how you'd do it in production.
+
+### #1 — Laptops have one NIC; the lab needs more
+
+Each laptop has a single built-in Ethernet port. The lab needs each host trunked to the switch with multiple VLANs, plus a spare port to hand to the 802.1X client. I used ASIX AX88179A USB gigabit adapters. On Proxmox 9 they show up as `nic2` style names, not the `enx...` I expected, and they run on the generic `cdc_ncm` driver with no extra install.
+
+### #2 — Hosts on the wrong subnet, couldn't reach anything
+
+My management PC was on two networks at once: 192.168.0.x (Wi-Fi) and 192.168.86.x (wired, behind the Google router). I set the Proxmox hosts to 192.168.0.x to match the first one. They couldn't reach the gateway or each other, because the wired network the switch plugs into is 192.168.86.x. Fixed by moving all three hosts onto 192.168.86.x.
+
+### #3 — Google Wifi can't do static routes
+
+This one's structural. My home router is Google Wifi, which has no option for static routes. That means the management PC on the home LAN can't reach the lab VLANs behind the firewall. I worked around it by keeping Proxmox management on the home LAN permanently and reaching everything else through port forwards on VyOS (see [#18](#18--novnc-console-cant-paste)). If I ever swap the router for something that routes, this goes away.
+
+### #4 — A sed typo broke the network config
+
+Fixing #2, I ran a search-and-replace that was missing a character, so `192.168.0.13` became `192.168.13`, which isn't a valid address. The interface wouldn't come up. Lesson: check the replacement string before you run sed across your network config, and keep a console open so you can fix it when it bites.
+
+### #5 — Default hostname `pve` on a fresh install
+
+One host installed with the default hostname `pve` instead of `pve-edge`. Proxmox uses the hostname as the node name and it's a pain to change once VMs exist, so fix it early. `hostnamectl set-hostname`, correct `/etc/hosts`, then remove the stale node directory under `/etc/pve/nodes/`.
+
+### #6 — Downloaded the wrong Windows Server ISO
+
+The DC install kept dropping to PXE boot. The "ISO" I'd downloaded had the volume label `SERVER_FOD_LP_X64FRE_MULTI_DV9`, which is the Features on Demand / Language Pack disc, not the installer. It isn't bootable. The tell: `file your.iso` prints `(bootable)` for a real install ISO and doesn't for this one. Got the actual eval ISO from the Microsoft Evaluation Center and it booted.
+
+### #7 — UEFI "press any key" and the boot falling through to PXE
+
+Even with a good ISO, the VM dropped to network boot because the UEFI firmware only waits a few seconds for a keypress at "Press any key to boot from CD or DVD." Two fixes: remove `net0` from the boot order so a miss is obvious instead of hiding behind PXE, and send the keypress reliably with `qm sendkey <vmid> ret` from the host shell, or pick the DVD from the UEFI boot menu directly.
+
+### #8 — Windows Setup shows no disk
+
+Windows Setup has no driver for Proxmox's VirtIO SCSI controller, so the install disk is invisible until you load one. At the disk screen, Load driver, browse the VirtIO CD to `vioscsi\2k25\amd64` (or `2k22`), pick the Red Hat VirtIO SCSI controller, and the disk appears. After first login, run `virtio-win-guest-tools.exe` to get the network driver and guest agent.
+
+### #9 — DHCP scope created on the wrong network
+
+A PowerShell loop built the scopes as `101.10.x.0` instead of `10.10.x.0`. An extra `1` slipped into the start-range address, and because the first run created them, every re-run then failed with "ResourceExists" while the option-set commands couldn't find the correct `10.10.x.0` scopes. Deleted the bad scopes by ID and recreated them one line at a time instead of in a loop.
+
+### #10 — Admin account typo: `to-admin` vs `t0-admin`
+
+Created the tier-0 admin with SamAccountName `to-admin` (letter o) instead of `t0-admin` (zero). `Add-ADGroupMember` then couldn't find `t0-admin`. Fixed the logon name with `Set-ADUser -SamAccountName` and the UPN to match. A zero and an o look identical in a lot of console fonts, which is exactly how this happens.
+
+### #11 — Group name typo: missing hyphen and wrong case
+
+A group came out as `GG8021X-Users` for the display name and `GG-8021x-Users` for the logon name, instead of `GG-8021X-Users`. Windows ignores case on the logon name, so only the display name actually mattered, but I fixed both with `Rename-ADObject` (display name) and `Set-ADGroup -SamAccountName` (logon name) so later NPS policies find it by the right name.
+
+### #12 — Intel e1000e NIC "Detected Hardware Unit Hang"
+
+The big one. pve-edge kept losing its network, which dropped VyOS and so the whole lab's internet. The kernel log showed `e1000e ... nic1: Detected Hardware Unit Hang` repeating every two seconds. It's a known Proxmox problem with that Intel chip's hardware offloads hanging under load. I tried turning off the offloads (`ethtool -K nic1 tso off gso off gro off`, then `tx off rx off`, plus EEE off), and it kept hanging. The fix that worked was moving the bridge onto a Realtek USB adapter and leaving the Intel port unused. The lab now runs pve-edge on `nic0` (USB) by design.
+
+### #13 — Ubuntu install failing at apt, then at kernel
+
+The SEC01 install failed twice: first at "configuring apt," then at "installing kernel." Both download steps. SEC01's internet routes through VyOS on pve-edge, and pve-edge was the host with the flapping NIC from #12, so the downloads kept getting cut off. After fixing the NIC I did an offline install (disable network in the installer, install from the ISO) and configured netplan afterward. The offline route also removed the dependency on pve-edge's network entirely during install.
+
+### #14 — Wazuh agent: "Invalid server address found: '0.0.0.0'"
+
+The Windows agents installed but never checked in. The agent log showed `Invalid server address found: '0.0.0.0'`, which means it had no manager to connect to. The first install command had `WAZUH_MANGER` instead of `WAZUH_MANAGER`, so the address never got written to the config and later reinstalls inherited the broken file. Clean fix: uninstall, delete `C:\Program Files (x86)\ossec-agent`, reinstall with the parameter spelled correctly.
+
+### #15 — Wazuh agent MSI saved without a .msi extension
+
+`Invoke-WebRequest -OutFile $env:tmp\wazuh-agent` saved the installer with no extension, and msiexec wouldn't register the service from it. The file downloaded fine (right size), it just needed the `.msi` on the name. Rename it, install with `Start-Process msiexec -Wait`, and the service shows up.
+
+### #16 — DC only logging successful logons
+
+I ran the wrong-password test and nothing showed in Wazuh. `auditpol /get /category:"Account Logon"` showed the DC was auditing Success only, so failed Kerberos and NTLM events (4771, 4776) were never written. Turned on failure auditing for Credential Validation and the Kerberos subcategories, and the 4771s appeared. One catch: `auditpol` changes get overwritten by a Group Policy refresh, so this has to move into the audit GPO to stay. It's on the [roadmap](06-roadmap.md).
+
+### #17 — Changing Wazuh's default admin password
+
+This took way longer than it should have, because Wazuh's generic docs don't match the wazuh-docker layout. `securityadmin.sh` failed three times on wrong paths:
+
+1. Certs aren't at `/usr/share/wazuh-indexer/certs/`. In wazuh-docker they're at `/usr/share/wazuh-indexer/config/certs/`.
+2. The security config directory isn't `/usr/share/wazuh-indexer/opensearch-security/`. It's `/usr/share/wazuh-indexer/config/opensearch-security/`.
+
+The working reload used both corrected paths. Also worth stating plainly: the bcrypt hash you generate is not reversible, so write down the password when you set it. I burned time trying to recover a password from its hash before remembering that's the whole point of bcrypt.
+
+### #18 — noVNC console can't paste
+
+The Proxmox web console can't paste into a Windows VM out of the box, which made every long command a retype. Rather than fight it, I set up proper remote access: RDP for the Windows VMs and SSH for Linux, forwarded through VyOS and locked to my management PC's address. Copy and paste works normally after that, and it's how you'd administer these in real life anyway.
