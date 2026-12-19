@@ -84,3 +84,27 @@ The working reload used both corrected paths. Also worth stating plainly: the bc
 ### #18 — noVNC console can't paste
 
 The Proxmox web console can't paste into a Windows VM out of the box, which made every long command a retype. Rather than fight it, I set up proper remote access: RDP for the Windows VMs and SSH for Linux, forwarded through VyOS and locked to my management PC's address. Copy and paste works normally after that, and it's how you'd administer these in real life anyway.
+
+### #19 — Enterprise CA install needs Enterprise Admins
+
+Installing the AD CS role is fine as any admin, but configuring an Enterprise Root CA failed as my tier-0 admin account. An Enterprise CA writes into the Configuration partition of the forest, which needs Enterprise Admins membership, and my t0-admin was only in Domain Admins. Ran the `Install-AdcsCertificationAuthority` step as the forest Administrator instead, which is in Enterprise Admins by default.
+
+### #20 — Set CDP and AIA before you issue any certificates
+
+The CRL and AIA URLs get written into every certificate at the moment it's issued. The default config only publishes the CRL to LDAP, which domain machines can read but a Linux client or a firewall can't. If you add the HTTP location later, every cert issued before then is missing it and has to be reissued. So I stood up IIS on the CA, added the HTTP CDP and AIA, and published the CRL there before issuing a single cert. Two snags along the way: IIS blocks the `+` in delta CRL filenames until you enable double-escaping on the virtual directory, and `certutil -crl` throws "RPC server unavailable" if you run it while the CA service is still restarting. Give the service a few seconds and it works.
+
+### #21 — sconfig takes network settings one field at a time
+
+On Server Core, sconfig's network menu asks for each value separately. The first prompt wants a single `S` for static, not the whole config on one line. Then it asks for the IP, the mask, and the gateway in turn, each on its own prompt, and DNS is a separate menu option after that. Pasting "static, IP x, mask y, gateway z" just gets rejected over and over.
+
+### #22 — Domain join needs the domain-qualified username
+
+The sconfig domain join failed with "user name or password is incorrect" when I gave a bare username. The prompt asks for `domain\user`, and a bare name gets read against the local machine. Prefixing it with the NetBIOS domain fixed it. The useful part of the error: it had already reached the DC and the DC rejected the credential, which meant DNS and connectivity were fine and it was purely a credential problem.
+
+### #23 — Server Core VM defaulted to the wrong timezone
+
+CA01's event log timestamps were three hours behind real time. The VM had come up on the default timezone, not mine, so its events would have looked skewed against every other host in the SIEM. The UTC clock was correct (Kerberos and the domain join worked), it was only the display timezone. `Set-TimeZone -Id "Eastern Standard Time"` fixed it. Worth checking on every new VM, because skewed timestamps make correlation in the SIEM a nightmare.
+
+### #24 — 2TB USB drive not detected (open)
+
+Added a 2TB and a 500GB USB drive to the stack. The 500GB shows up fine; the 2TB doesn't appear at all. Nothing in `lsblk` is the right size and the kernel doesn't log it on plug-in. Most likely a power problem, since a 2TB USB disk often needs more than a laptop port delivers and wants its own power adapter or a powered hub. Parked for now, since it's not blocking anything. Both USB drives turned out to be spinning disks, so the plan is backups and cold log archive on them, not the live Wazuh index, which belongs on faster storage.

@@ -4,9 +4,12 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 
 ## Next session
 
-- Build the SEC-Audit-Advanced GPO so the failure auditing from [issue #16](05-issues.md) is permanent instead of a manual auditpol change a GPO refresh can wipe.
-- Build CA01: a single-tier Enterprise Root CA for the lab, with templates for Computer, User, RAS and IAS Server, and Web Server auto-enrollment.
-- Finish the NPS role: register NPS01 in AD, add the RADIUS clients (switch, firewall, VyOS), and write the network policies.
+- Certificate autoenrollment GPO so Domain Computers and NPS01 pull their certs on their own, then verify the machine certs on DC01 and NPS01 and the server cert on NPS with certlm.msc.
+- Build the SEC-Audit-Advanced GPO so the failure auditing from [issue #16](05-issues.md) is permanent instead of the manual auditpol change a GPO refresh can wipe.
+- Finish the NPS role: add the RADIUS clients (switch, firewall, VyOS) and write the network policies.
+- Get the 2TB USB detected ([issue #24](05-issues.md)) and set the 500GB USB as a vzdump backup target.
+
+The CA itself is built (Enterprise Root CA, CDP/AIA over HTTP, Workstation Auth and RAS and IAS Server templates published). See the [build log](04-build-log.md), Day 6.
 
 ## Network access control
 
