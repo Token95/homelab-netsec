@@ -89,6 +89,7 @@ Got PKI handing out certs on its own, finished the audit GPO, configured both en
 - Joined it to AD with realmd/sssd after a wrong-password detour, and fixed the computer object's short dNSHostName. Issues [#31](05-issues.md) and [#32](05-issues.md).
 - Machine cert the way you do it for non-Windows devices: key and CSR generated on the client, submitted by an admin against a Linux Homelab Machine template, signed cert copied back. The private key never left the box. Then mapped it to the computer account with altSecurityIdentities, because offline-request certs fail the 2025 strong-mapping enforcement without it. [Issue #33](05-issues.md).
 - netplan wired 802.1X config with the cert, key, and root CA. [Issue #34](05-issues.md).
+- Wazuh agent on CLIENT01, pinned to the manager's version (4.14.9) with `apt-mark hold` so a routine upgrade can't push it ahead of the manager. It's reading the systemd journal, so the 802.1X supplicant's logs land in the SIEM next to NPS's, and the CIS Ubuntu 24.04 benchmark ran on first start.
 - Stopped at the test. The client times out with no EAP request from the switch, and NPS logged nothing. [Issue #35](05-issues.md), still open.
 
 Snapshots taken.

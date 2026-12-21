@@ -8,6 +8,7 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 - Add Audit Network Policy Server (Success and Failure) to SEC-Audit-Advanced so NPS01 logs its decisions permanently ([issue #28](05-issues.md)).
 - Fail a test on purpose (pull CLIENT01 from NAC-Wired-Computers) and confirm the 6273 shows up in Wazuh.
 - Account lockout policy in the Default Domain Policy ([issue #31](05-issues.md)).
+- Wazuh agent and Sysmon on CA01, which has neither yet.
 - Rotate the RADIUS shared secret on NPS01 and the switch ([issue #30](05-issues.md)).
 - Get the 2TB USB detected ([issue #24](05-issues.md)) and set the 500GB USB as a vzdump backup target.
 
