@@ -108,3 +108,48 @@ CA01's event log timestamps were three hours behind real time. The VM had come u
 ### #24 — 2TB USB drive not detected (open)
 
 Added a 2TB and a 500GB USB drive to the stack. The 500GB shows up fine; the 2TB doesn't appear at all. Nothing in `lsblk` is the right size and the kernel doesn't log it on plug-in. Most likely a power problem, since a 2TB USB disk often needs more than a laptop port delivers and wants its own power adapter or a powered hub. Parked for now, since it's not blocking anything. Both USB drives turned out to be spinning disks, so the plan is backups and cold log archive on them, not the live Wazuh index, which belongs on faster storage.
+
+### #25 — RAS and IAS Server template can't autoenroll
+
+The plan was to publish the built-in RAS and IAS Server template and let NPS01 autoenroll. It never would have worked. That template is schema version 1, and v1 templates don't support autoenrollment at all. Duplicated it as Homelab NPS Server (Server 2016 compatibility), gave RAS and IAS Servers Read, Enroll, and Autoenroll, published the duplicate, and stopped issuing the original.
+
+### #26 — Published the built-in template instead of my duplicate
+
+Autoenrollment GPO applied, AEPolicy was 7, and still no certs. `certutil -CATemplates` on the CA showed the problem: it was issuing the built-in `Workstation` template, not my `HomelabWorkstationAuth` duplicate. The built-in one only grants Domain Computers Enroll, not Autoenroll, so nothing gets pushed. Easy to do in the "Certificate Template to Issue" picker because the names are close. Fixed with `certutil -SetCATemplates +HomelabWorkstationAuth` and `-Workstation`. Side note: the "Auto-Enroll: Access is denied" on every line of that output is about the logged-in admin, not the computer. Ignore it.
+
+### #27 — NPS01 was never registered in AD
+
+`Get-ADGroupMember "RAS and IAS Servers"` came back empty. Without that membership NPS can't read accounts' dial-in properties, and the server cert template's permissions wouldn't apply to it either. Added `NPS01$` to the group and rebooted it, since a computer only picks up new group membership at boot.
+
+### #28 — Subcategory override switched off auditing I didn't set
+
+After turning on "Force audit policy subcategory settings to override audit policy category settings," `auditpol` on DC01 showed No Auditing for User Account Management, Security Group Management, Audit Policy Change, and the rest. The override means the advanced policy is the only policy, so anything not set in the GPO is off. Built out the full list: account management, policy change, sensitive privilege use, DS access, process creation with command line, certification services, and account lockout with Failure (lockouts are failure events, so Success alone records almost nothing). Also found NPS01 showing No Auditing for Network Policy Server even after a gpupdate, so that subcategory has to be added to the GPO as well.
+
+### #29 — Switch management IP wasn't what my docs said
+
+`show ip` on the Zyxel listed VLAN 1 as 192.168.1.1, the factory default, not the 192.168.86.2 in my design. That address is the switch's "inband default" and can't be removed with `no ip address`. It's replaced with `ip address default-management <ip> <mask>` in VLAN 1. The default gateway is set per VLAN on this firmware, so it went under VLAN 10. I also added a second management IP, 10.10.10.2 on VLAN 10. The switch has to reach NPS01 for RADIUS, and Google Wifi can't route from the home LAN to the lab. Lesson: run `show ip` before trusting your own notes.
+
+### #30 — Zyxel shows the RADIUS shared secret in plain text
+
+`show radius-server` prints the key in clear text. Blank it out before pasting switch output anywhere, and assume anyone with read access to the switch has the secret. Rotate it on both NPS and the switch if it ever leaks.
+
+### #31 — realm join: "Preauthentication failed"
+
+`realm join` failed with `Couldn't authenticate as: t0-admin@AD.HOMELAB.INTERNAL: Preauthentication failed`. That's Kerberos saying the password was wrong. Clock skew gives a different error, and DNS was already fine because discovery worked. `kinit t0-admin@AD.HOMELAB.INTERNAL` isolates it from the join. The Proxmox noVNC console can mistype symbols because of keyboard-layout mismatches, so I reset the password to something the console can type and SSHed in for everything after. Side finding: five bad attempts and the account wasn't locked, so the domain has no lockout threshold. That's on the hardening list.
+
+### #32 — Linux join left a short dNSHostName
+
+After the join, `Get-ADComputer CLIENT01` showed dNSHostName as `client01`, not `client01.ad.homelab.internal`, because the VM's hostname had no domain. NPS matches machine certs against that name. Fixed it with `Set-ADComputer -DNSHostName`, added the `HOST/` SPN with `setspn -S`, and added the FQDN to `/etc/hosts` on the client so `hostname -f` returns the full name.
+
+### #33 — Certs from offline requests need a strong mapping
+
+Since Microsoft's certificate-based authentication hardening (KB5014754) hit full enforcement, a cert that only names an account isn't enough. It has to be strongly tied to the AD object. Autoenrolled Windows certs carry a SID extension that does this. A cert built from a CSR off a Linux box doesn't. Mapped it explicitly by setting `altSecurityIdentities` on the computer account to `X509:<I>issuer<SR>serial`, with the issuer DN in reverse order and the serial number byte-reversed. A lot of NPS deployments broke on this one.
+
+### #34 — netplan apply hung on the 802.1X config
+
+`netplan apply` sat forever starting `netplan-wpa-…`. The interface name in the YAML was still the placeholder from my notes, so wpa_supplicant was waiting on a NIC that didn't exist. Put in the real `enx…` name from `ip -br link` and it came up. Even with the right name, apply can wait a while on a port with no 802.1X authenticator, and Ctrl+C there leaves the config in place.
+
+### #35 — Client gets no EAP request (open)
+
+On the test, the supplicant shows "Associated," then exactly 60 seconds of silence, then `EAP-FAILURE`. There's never an `EAP-STARTED`. So the switch never answered, nothing reached NPS, and NPS logged nothing. The likeliest cause is that the cable was still on staging port 6, which has no 802.1X. The SSH session staying up points that way. Next step is `show mac address-table all` on the switch to see which port the client's MAC is really on. Parked at end of session.
+

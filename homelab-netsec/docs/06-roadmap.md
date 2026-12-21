@@ -4,17 +4,19 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 
 ## Next session
 
-- Certificate autoenrollment GPO so Domain Computers and NPS01 pull their certs on their own, then verify the machine certs on DC01 and NPS01 and the server cert on NPS with certlm.msc.
-- Build the SEC-Audit-Advanced GPO so the failure auditing from [issue #16](05-issues.md) is permanent instead of the manual auditpol change a GPO refresh can wipe.
-- Finish the NPS role: add the RADIUS clients (switch, firewall, VyOS) and write the network policies.
+- Finish the 802.1X test: confirm which port CLIENT01's MAC is on, move it to port 5, get `CTRL-EVENT-EAP-SUCCESS` on the client and event 6272 on NPS01, and confirm it lands in VLAN 30 ([issue #35](05-issues.md)).
+- Add Audit Network Policy Server (Success and Failure) to SEC-Audit-Advanced so NPS01 logs its decisions permanently ([issue #28](05-issues.md)).
+- Fail a test on purpose (pull CLIENT01 from NAC-Wired-Computers) and confirm the 6273 shows up in Wazuh.
+- Account lockout policy in the Default Domain Policy ([issue #31](05-issues.md)).
+- Rotate the RADIUS shared secret on NPS01 and the switch ([issue #30](05-issues.md)).
 - Get the 2TB USB detected ([issue #24](05-issues.md)) and set the 500GB USB as a vzdump backup target.
 
-The CA itself is built (Enterprise Root CA, CDP/AIA over HTTP, Workstation Auth and RAS and IAS Server templates published). See the [build log](04-build-log.md), Day 6.
+Done on Day 7: autoenrollment, the full audit GPO, the switch and NPS sides of 802.1X, and CLIENT01 built with its cert. See the [build log](04-build-log.md).
 
 ## Network access control
 
 - 802.1X on the Zyxel with EAP-TLS and machine certs, NPS as the RADIUS server, dynamic VLAN assignment from RADIUS.
-- A physical Linux client (CLIENT01) authenticating with a cert from the lab CA. Linux doing cert-based 802.1X against NPS is the harder and more realistic case than a Windows box with a GPO, which is why I'm doing it that way.
+- A Linux client (CLIENT01, a VM with a passed-through USB NIC on its own switch port) authenticating with a cert from the lab CA. Linux doing cert-based 802.1X against NPS is the harder and more realistic case than a Windows box with a GPO, which is why I'm doing it that way.
 - A quarantine VLAN for failed auth, with DHCP and internet blocked.
 
 ## PKI

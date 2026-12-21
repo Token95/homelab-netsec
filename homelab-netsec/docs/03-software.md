@@ -19,7 +19,7 @@
 | CA01 | pve-client | Windows Server 2025 (Core) | 2 | 2 GB | 20 | AD Certificate Services |
 | DC02 | pve-client | Windows Server 2025 (Core) | 2 | 2.5 GB | 20 | Second DC |
 | JUMP01 | pve-client | Windows 11 Enterprise + RSAT | 2 | 4 GB | 30 | Admin jump box |
-| CLIENT01 | ASUS | Ubuntu 24.04 Desktop | n/a | 8 GB | 30 | 802.1X test client (physical) |
+| CLIENT01 | pve-client | Ubuntu 24.04 Server | 2 | 2 GB | 30 | 802.1X test client (USB NIC passed through to switch port 5) |
 | LNX01 | pve-client | Ubuntu 24.04 Server | 1 | 1.5 GB | 20 | AD-joined Linux member |
 | SEC01 | pve-sec | Ubuntu 24.04 Server + Docker | 4 | 12 GB | 40 | Wazuh SIEM |
 | KALI01 | pve-sec | Kali Linux | 2 | 4 GB | 50 | Attack box |

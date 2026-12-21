@@ -73,6 +73,26 @@ Built the CA and stood up PKI, with the revocation side done properly before iss
 
 Snapshot taken. The audit GPO from Day 5 is still a manual auditpol change until it's turned into a GPO, which is first up next session.
 
+## Day 7 — Autoenrollment, audit policy, and 802.1X end to end (almost)
+
+Got PKI handing out certs on its own, finished the audit GPO, configured both ends of 802.1X, and built the Linux client. The last step, the client actually authenticating on port 5, didn't land before I stopped.
+
+- Autoenrollment GPO (SEC-PKI-Autoenrollment) linked at the domain root, AEPolicy 7. It didn't issue anything at first because the CA was publishing the built-in Workstation Authentication template instead of my duplicate. [Issue #26](05-issues.md).
+- The built-in RAS and IAS Server template is version 1 and can't autoenroll, so I duplicated it as Homelab NPS Server. NPS01 also turned out never to have been in the RAS and IAS Servers group. Issues [#25](05-issues.md) and [#27](05-issues.md).
+- Verified: CA01 has its Homelab Workstation Auth cert, NPS01 has both the workstation cert and the NPS server cert, all chaining to homelab-Root-CA.
+- Finished SEC-Audit-Advanced. It existed from an earlier session but was missing process creation, account management, policy change, privilege use, DS access, and CA auditing. Turning on the subcategory override switched off the old defaults, so everything has to be in the GPO. Turned on CA auditing with `certutil -setreg CA\AuditFilter 127`. [Issue #28](05-issues.md).
+- Proved it with a create, add-to-Domain-Admins, remove, delete chain on a throwaway account (4720, 4728, 4729, 4726).
+- Switch: changed the admin password, found its home-LAN management IP had never actually been set (still the factory 192.168.1.1), fixed it, and gave it a second management IP on VLAN 10 (10.10.10.2) so it can reach NPS01 through VyOS. [Issue #29](05-issues.md).
+- NPS: added the switch as a RADIUS client and wrote the Wired-8021X-EAP-TLS network policy. AD group NAC-Wired-Computers, NAS port type Ethernet, EAP-TLS only, and the three tunnel attributes for dynamic VLAN 30.
+- Switch side: RADIUS server pointed at NPS01, 802.1X on globally and active on port 5 only. The trunks stay out of it. [Issue #30](05-issues.md).
+- CLIENT01 built as an Ubuntu 24.04 Server VM on pve-client with a USB Ethernet adapter passed straight through, so it owns a physical switch port like a real desktop would. Built it on port 6 as a VLAN 30 staging port.
+- Joined it to AD with realmd/sssd after a wrong-password detour, and fixed the computer object's short dNSHostName. Issues [#31](05-issues.md) and [#32](05-issues.md).
+- Machine cert the way you do it for non-Windows devices: key and CSR generated on the client, submitted by an admin against a Linux Homelab Machine template, signed cert copied back. The private key never left the box. Then mapped it to the computer account with altSecurityIdentities, because offline-request certs fail the 2025 strong-mapping enforcement without it. [Issue #33](05-issues.md).
+- netplan wired 802.1X config with the cert, key, and root CA. [Issue #34](05-issues.md).
+- Stopped at the test. The client times out with no EAP request from the switch, and NPS logged nothing. [Issue #35](05-issues.md), still open.
+
+Snapshots taken.
+
 ---
 
-Next up is the certificate autoenrollment GPO, then 802.1X with EAP-TLS. See the [roadmap](06-roadmap.md).
+Next up is finishing the 802.1X test on port 5. See the [roadmap](06-roadmap.md).

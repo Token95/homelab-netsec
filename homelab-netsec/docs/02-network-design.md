@@ -25,11 +25,12 @@ Home router / internet
         | WAN (untagged, VLAN 1)
         |
    +---------+   802.1Q trunk    +------------- Zyxel ES-2108 -------------+
-   | pve-edge|===================| mgmt IP 192.168.86.2                    |
+   | pve-edge|===================| mgmt 192.168.86.2 (V1), 10.10.10.2 (V10)|
    | nic0    |                   | ports 2-4: trunk (VLAN1 untag + tagged) |
    +---------+                   | port 1: home router (VLAN1 untag)       |
      | PA = gateway for          | port 5: CLIENT01 (802.1X)              |
-     | VLANs 10-99               | port 8: mirror (IDS, later)            |
+     | VLANs 10-99               | port 6: VLAN 30 staging (no 802.1X)    |
+     |                           | port 8: mirror (IDS, later)            |
      | VyOS = temp edge + NAT    +----------------------------------------+
      |                                 |                    |
    DC01, NPS01                    pve-client            pve-sec
