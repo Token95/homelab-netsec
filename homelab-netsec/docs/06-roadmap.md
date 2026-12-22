@@ -20,6 +20,17 @@ Done on Day 8: 802.1X working on port 5, NPS alerts in Wazuh, the Filebeat fix, 
 - A Linux client (CLIENT01, a VM with a passed-through USB NIC on its own switch port) authenticating with a cert from the lab CA. Linux doing cert-based 802.1X against NPS is the harder and more realistic case than a Windows box with a GPO, which is why I'm doing it that way.
 - A quarantine VLAN for failed auth, with DHCP and internet blocked.
 
+## Automation
+
+- Script RADIUS shared-secret rotation from NPS01: generate a random secret, push it to the switch over SSH, update NPS with `Set-NpsRadiusClient`, restart IAS, then confirm a fresh 6272 and no Event 18, and roll back if the check fails. Keep the secret in a vault, never in the script, and log every rotation to Wazuh.
+
+## Federation (AD FS)
+
+- ADFS01 on Server 2025 with a cert from the lab CA, a gMSA service account, and WID.
+- First relying party: SAML login to the Wazuh dashboard, so the SIEM uses domain accounts and AD groups.
+- Web Application Proxy in a DMZ once the firewall exists.
+- Detection: AD FS auditing (1200/1202 token events), plus the Golden SAML angle, which means protecting the token-signing cert and alerting on its export.
+
 ## PKI
 
 - Certificate auto-enrollment via GPO for Windows, and certmonger plus cepces for the Linux client.
