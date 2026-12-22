@@ -94,6 +94,18 @@ Got PKI handing out certs on its own, finished the audit GPO, configured both en
 
 Snapshots taken.
 
+## Day 8 — 802.1X works, and the SIEM gets fixed
+
+Finished the 802.1X test, then found out the SIEM hadn't been indexing alerts, and spent a good part of the night on that.
+
+- 802.1X EAP-TLS works on port 5. CLIENT01 authenticates with its machine cert, validates NPS01's cert against the lab root, and NPS logs 6272. It took three fixes: removing a second NIC that bypassed NAC, fixing the switch's per-interface routing so RADIUS could leave on VLAN 10, and applying the missing HOST SPN. [Issue #35](05-issues.md), closed.
+- Port 5 fails closed. With no auth, the client gets nothing.
+- Wrote custom Wazuh rules for NPS grants (100200) and denials (100201). [Issue #36](05-issues.md).
+- Found the SIEM wasn't indexing anything. Filebeat was getting a 401 from the indexer because the admin password had drifted between three places. Reset it properly and alerts flowed again. [Issue #37](05-issues.md).
+- Negative test: pulled CLIENT01 from NAC-Wired-Computers, it got denied and the level 8 alert fired, then put it back and it was granted again.
+- Account lockout policy: 10 attempts, 15-minute lockout and window. Tested on a throwaway account and 4740 reached Wazuh. The test showed DC01 isn't auditing failed Kerberos and NTLM password checks. [Issue #38](05-issues.md).
+- Rotated the RADIUS shared secret, which had been exposed. NPS needed a service restart to pick up the new one. [Issue #39](05-issues.md).
+
 ---
 
-Next up is finishing the 802.1X test on port 5. See the [roadmap](06-roadmap.md).
+Next up is the audit GPO fixes and CA01's agent. See the [roadmap](06-roadmap.md).

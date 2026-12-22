@@ -4,15 +4,15 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 
 ## Next session
 
-- Finish the 802.1X test: confirm which port CLIENT01's MAC is on, move it to port 5, get `CTRL-EVENT-EAP-SUCCESS` on the client and event 6272 on NPS01, and confirm it lands in VLAN 30 ([issue #35](05-issues.md)).
-- Add Audit Network Policy Server (Success and Failure) to SEC-Audit-Advanced so NPS01 logs its decisions permanently ([issue #28](05-issues.md)).
-- Fail a test on purpose (pull CLIENT01 from NAC-Wired-Computers) and confirm the 6273 shows up in Wazuh.
-- Account lockout policy in the Default Domain Policy ([issue #31](05-issues.md)).
+- Add to SEC-Audit-Advanced, all Success and Failure: Credential Validation, Kerberos Authentication Service and Kerberos Service Ticket Operations (Account Logon), plus Network Policy Server (Logon/Logoff). Confirm with `auditpol` on DC01 and NPS01, then retest with three bad passwords and look for 4771 in Wazuh ([issues #28](05-issues.md), [#38](05-issues.md)).
 - Wazuh agent and Sysmon on CA01, which has neither yet.
-- Rotate the RADIUS shared secret on NPS01 and the switch ([issue #30](05-issues.md)).
+- Wazuh rule work: add `authentication_success` / `authentication_failed` groups to 100200/100201, a frequency rule for repeated denials from one MAC, and a rule for NPS System Event 18 (shared secret mismatch) ([issues #36](05-issues.md), [#39](05-issues.md)).
+- SIEM health check: alert when no new alerts have been indexed for 30 minutes, and find the gap in `wazuh-alerts-*` to see how long indexing was down ([issue #37](05-issues.md)).
+- Change the Wazuh API (wazuh-wui) and kibanaserver passwords, which are still the shipped defaults.
+- Prove dynamic VLAN assignment: set port 5's PVID to something other than 30 and confirm RADIUS moves the client to VLAN 30.
 - Get the 2TB USB detected ([issue #24](05-issues.md)) and set the 500GB USB as a vzdump backup target.
 
-Done on Day 7: autoenrollment, the full audit GPO, the switch and NPS sides of 802.1X, and CLIENT01 built with its cert. See the [build log](04-build-log.md).
+Done on Day 8: 802.1X working on port 5, NPS alerts in Wazuh, the Filebeat fix, the negative test, the lockout policy, and the RADIUS secret rotation. See the [build log](04-build-log.md).
 
 ## Network access control
 

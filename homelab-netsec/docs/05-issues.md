@@ -149,7 +149,37 @@ Since Microsoft's certificate-based authentication hardening (KB5014754) hit ful
 
 `netplan apply` sat forever starting `netplan-wpa-…`. The interface name in the YAML was still the placeholder from my notes, so wpa_supplicant was waiting on a NIC that didn't exist. Put in the real `enx…` name from `ip -br link` and it came up. Even with the right name, apply can wait a while on a port with no 802.1X authenticator, and Ctrl+C there leaves the config in place.
 
-### #35 — Client gets no EAP request (open)
+### #35 — Client gets no EAP request (closed, Day 8)
 
-On the test, the supplicant shows "Associated," then exactly 60 seconds of silence, then `EAP-FAILURE`. There's never an `EAP-STARTED`. So the switch never answered, nothing reached NPS, and NPS logged nothing. The likeliest cause is that the cable was still on staging port 6, which has no 802.1X. The SSH session staying up points that way. Next step is `show mac address-table all` on the switch to see which port the client's MAC is really on. Parked at end of session.
+On the test, the supplicant shows "Associated," then exactly 60 seconds of silence, then `EAP-FAILURE`. There's never an `EAP-STARTED`. So the switch never answered, nothing reached NPS, and NPS logged nothing.
+
+It turned out to be three problems stacked on top of each other:
+
+1. **CLIENT01 had a second NIC that bypassed 802.1X.** Besides the passed-through USB adapter, the VM still had its default Proxmox virtual NIC, which reached the network over pve-client's trunk port. That's why SSH kept working while the "real" port was blocked. Removed it with `qm set 140 --delete net0`. If a test client has any other path to the network, you aren't testing NAC.
+2. **The switch couldn't reach NPS.** ZyNOS keeps a separate routing table per IP interface, and traffic the switch originates, RADIUS included, leaves from the default-management IP. That was VLAN 1, which has no route to the lab, so the switch couldn't even ping its own VLAN 10 gateway. Fixed by making the VLAN 10 address the default-management IP with the gateway on it, and putting 192.168.86.2 back as a plain IP on VLAN 1. `pktmon` on NPS01 confirmed RADIUS packets from 10.10.10.2 arriving after that.
+3. **NPS rejected the machine with Reason Code 8.** The packets arrived and NPS sent back Access-Rejects (6273, reason 8: the user account doesn't exist). The `HOST/` SPN fix from #32 had never actually been applied. Once it was, the next attempt got EAP-TLS method 13, the client validated NPS01's cert against homelab-Root-CA, `EAP-SUCCESS`, and NPS logged 6272 under Wired-8021X-EAP-TLS on NAS port 5.
+
+Port 5 blocked traffic before auth (apt failed), so it fails closed. Dynamic VLAN assignment isn't proven yet, because port 5's PVID is statically 30 anyway.
+
+### #36 — Wazuh doesn't alert on NPS out of the box
+
+NPS01's agent was forwarding 6272 fine, but nothing showed in the dashboard. The stock ruleset has no rule for 6272/6273, and the dashboard only shows alerts, not raw events. Wrote two custom rules in `local_rules.xml`: 100200 (6272 granted, level 3) and 100201 (6273 denied, level 8), both mapped to T1078. To check what the manager actually receives, turn on `logall_json` temporarily and grep `archives.json`. Turn it back off after, because it fills the disk. Also, a rule can't match an event that happened before it existed. I had to replug the client to generate a new 6272 before there was anything to test against.
+
+The negative test worked: pulled CLIENT01 from NAC-Wired-Computers, it got denied and rule 100201 fired, put it back, and the next 6272 fired 100200. The supplicant retries every few seconds after a reject, so one denied device made 101 alerts. That needs a frequency rule.
+
+### #37 — The SIEM was quietly not indexing anything
+
+Even with the rule firing (it was in `archives.json` and `alerts.json`), the dashboard showed nothing. `filebeat test output` inside the manager container returned `401 Unauthorized` from the indexer. Filebeat ships alerts from the manager to the indexer, so no alerts of any kind were being indexed.
+
+The cause was three copies of the indexer admin password that didn't agree. The indexer's security index held a hash from an earlier change, docker-compose.yml had a different password, and Filebeat's own `/etc/filebeat/filebeat.yml` had a third. That file is on the `filebeat_etc` Docker volume, so editing compose and recreating the container never changed it. Fixed it with the full procedure: new hash from `hash.sh` into `internal_users.yml`, recreate the indexer, run `securityadmin.sh` to load it, update compose, update `filebeat.yml` on the volume, and recreate the manager and dashboard. Afterward the dashboard threw a 500 until I cleared the browser cookie from the old session.
+
+The part that matters: the dashboard looked healthy the whole time, because agent status comes from the Wazuh API, not the indexer. A SIEM can be dead and still look fine. It needs a health check that alerts when no new alerts have been indexed for a while.
+
+### #38 — DC01 wasn't auditing failed passwords
+
+Tested the new lockout policy (10 attempts, 15 minutes) by sending bad passwords to a throwaway account. It locked out and 4740 reached Wazuh. But DC01 logged zero 4771 or 4776 events for the bad passwords before the lockout. `auditpol` showed Credential Validation and Kerberos Authentication Service at No Auditing. Logon was on, but that's 4625 on the machine being logged into, not the DC checking the password. Same mistake as #28: with the subcategory override on, anything not in the GPO is off. A password spray would have shown up only as the final lockouts. Adding the Account Logon subcategories to SEC-Audit-Advanced.
+
+### #39 — NPS kept the old RADIUS secret until it was restarted
+
+Rotated the shared secret on NPS01 (`Set-NpsRadiusClient`) and the switch. Auth stopped, and NPS's System log filled with Event 18 every 30 seconds ("Message-Authenticator attribute that is not valid"), which is NPS's signal for a shared-secret mismatch. I exported the NPS config and compared, and the two secrets were identical. `Restart-Service IAS` fixed it on the spot. The cmdlet changes the stored config, but the running service keeps the old secret until it restarts. NPS drops mismatched packets without writing anything to the Security log, so Event 18 in the System log is the only place it shows up.
 
