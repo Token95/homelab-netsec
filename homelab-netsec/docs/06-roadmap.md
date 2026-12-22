@@ -41,7 +41,7 @@ Done on Day 8: 802.1X working on port 5, NPS alerts in Wazuh, the Filebeat fix, 
 
 - Deploy the Palo Alto VM-50, move the gateways from VyOS to the PA, and build the security policy so every inter-VLAN flow is logged.
 - User-ID reading the DCs, security profiles, and syslog to Wazuh.
-- GlobalProtect with Duo RADIUS.
+- GlobalProtect with Duo RADIUS: a Duo Authentication Proxy VM doing primary auth against DC01 over LDAPS (cert from the lab CA), with the Palo Alto as its RADIUS client. Same proxy for MFA on firewall admin logins. Proxy logs to Wazuh to detect push spam (T1621).
 - Translate the whole policy to OPNsense before the trial ends, as practice moving config between vendors.
 
 ## Routing
