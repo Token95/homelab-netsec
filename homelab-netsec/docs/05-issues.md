@@ -175,11 +175,29 @@ The cause was three copies of the indexer admin password that didn't agree. The 
 
 The part that matters: the dashboard looked healthy the whole time, because agent status comes from the Wazuh API, not the indexer. A SIEM can be dead and still look fine. It needs a health check that alerts when no new alerts have been indexed for a while.
 
-### #38 — DC01 wasn't auditing failed passwords
+### #38 — DC01 wasn't auditing failed passwords (closed, Day 9)
 
 Tested the new lockout policy (10 attempts, 15 minutes) by sending bad passwords to a throwaway account. It locked out and 4740 reached Wazuh. But DC01 logged zero 4771 or 4776 events for the bad passwords before the lockout. `auditpol` showed Credential Validation and Kerberos Authentication Service at No Auditing. Logon was on, but that's 4625 on the machine being logged into, not the DC checking the password. Same mistake as #28: with the subcategory override on, anything not in the GPO is off. A password spray would have shown up only as the final lockouts. Adding the Account Logon subcategories to SEC-Audit-Advanced.
+
+Day 9 follow-up: added Credential Validation, Kerberos Authentication Service and Kerberos Service Ticket Operations to the GPO. The first retest still showed nothing, because it was an LDAP bind run on DC01 against itself. The DC counted the bad passwords (BadLogonCount went up) but logged no 4771, 4776 or 4625. The same test from CLIENT01 with `kinit` produced six 4771s and two 4768s. Run audit tests from a separate client.
 
 ### #39 — NPS kept the old RADIUS secret until it was restarted
 
 Rotated the shared secret on NPS01 (`Set-NpsRadiusClient`) and the switch. Auth stopped, and NPS's System log filled with Event 18 every 30 seconds ("Message-Authenticator attribute that is not valid"), which is NPS's signal for a shared-secret mismatch. I exported the NPS config and compared, and the two secrets were identical. `Restart-Service IAS` fixed it on the spot. The cmdlet changes the stored config, but the running service keeps the old secret until it restarts. NPS drops mismatched packets without writing anything to the Security log, so Event 18 in the System log is the only place it shows up.
 
+
+### #40 — Not enough RAM on pve-edge for the firewall
+
+The PA VM-50 needs 2 vCPU, 5.5 GB RAM and a 60 GB disk. pve-edge runs VyOS, DC01 and NPS01 and only had 5.4 GB available. Every host's vmbr0 is VLAN-aware and the switch trunks carry every VLAN, so the firewall can run on any host. It went on pve-client, which had 9.1 GB free.
+
+### #41 — Firewall management on the quarantine VLAN
+
+I put the PA's management port on VLAN 99, assuming that was management. My own design doc says 99 is QUARANTINE (802.1X failures, no internet), and management is VLAN 10. I moved it to 10.10.10.4 on VLAN 10 and kept VLAN 10 on VyOS, so management stays out of band and a bad PA policy can't lock me out. Lesson: check the design doc before choosing a VLAN.
+
+### #42 — VyOS DHCP relay was tied to the VLAN being moved
+
+VyOS relays DHCP for VLANs 30, 50 and 99 to DC01, with `upstream-interface eth0.20`. Deleting vif 20 would have broken the commit and the relay. I set the upstream to eth0.100 (transit) first, then removed the listen interfaces for each VLAN as it moved. On the PA, the relay is set per subinterface under Network > DHCP > DHCP Relay.
+
+### #43 — PA isn't sending syslog (open)
+
+The syslog server profile (10.10.40.10, UDP 514, BSD), the System and Config log settings and the `default` forwarding profile (traffic and threat) all send to WAZUH, and it's committed. Wazuh has a syslog `<remote>` on 514/udp allowed from 10.10.10.4. Management can ping SEC01. But tcpdump on SEC01, on VyOS eth0.10 and on the PA's own management port (`tcpdump filter "udp port 514"`) all show zero packets, and the config log has every commit. So the logs exist and aren't being sent. Next checks are license status, then the syslog service route. The match lists first had no `send-syslog` action at all, because the profile has to be added inside each match list's Syslog box.

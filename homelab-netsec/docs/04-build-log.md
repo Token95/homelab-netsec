@@ -106,6 +106,24 @@ Finished the 802.1X test, then found out the SIEM hadn't been indexing alerts, a
 - Account lockout policy: 10 attempts, 15-minute lockout and window. Tested on a throwaway account and 4740 reached Wazuh. The test showed DC01 isn't auditing failed Kerberos and NTLM password checks. [Issue #38](05-issues.md).
 - Rotated the RADIUS shared secret, which had been exposed. NPS needed a service restart to pick up the new one. [Issue #39](05-issues.md).
 
+## Day 9 — The Palo Alto goes in
+
+Closed out the audit gap from Day 8, got CA01 into the SIEM, then put the Palo Alto in front of every server and client VLAN.
+
+- Added the Account Logon subcategories and Network Policy Server to SEC-Audit-Advanced. Bad Kerberos passwords sent from CLIENT01 with `kinit` now log 4771 on DC01. Bad passwords from an LDAP bind run on DC01 itself still log nothing, so test from a real client. [Issue #38](05-issues.md), closed.
+- Wazuh agent (pinned to 4.14.9) and Sysmon on CA01. Process creation events are reaching the SIEM.
+- Deployed the PA VM-50 as FW01 (VM 150) on pve-client. pve-edge only had 5.4 GB free and the PA needs 5.5 GB. It also keeps the firewall and the SIEM on different hosts. [Issue #40](05-issues.md).
+- PA management sits on VLAN 10 (10.10.10.4), reached from my PC through a VyOS port forward. At first I put it on VLAN 99, but that's the quarantine VLAN in my own design doc, so I moved it. [Issue #41](05-issues.md).
+- Transit link on VLAN 100 (10.10.100.0/29): VyOS .1, PA .2. VyOS keeps the home-network edge, NAT, the port forwards, VLAN 10 (management) and VLAN 99 (quarantine). The PA takes the gateway for every server and client VLAN.
+- Cut over one VLAN at a time. For each one I removed the vif on VyOS, added a static route via 10.10.100.2, added a PA subinterface and zone, then tested before saving.
+  - **VLAN 30 (CLIENTS):** the PA relays DHCP to DC01. CLIENT01 got a new lease (10.10.30.100), and its traffic was the first logged inter-VLAN traffic in the lab.
+  - **VLAN 50 (RED):** internet only. A rule allows RED to anything except 10.10.0.0/16.
+  - **VLAN 40 (SECURITY):** Wazuh agents, the dashboard and SSH forwards all still worked.
+  - **VLAN 20 (SERVERS):** RDP, 802.1X (switch, then VyOS, then the PA, then NPS), AD lookups from CLIENT01, the Wazuh agents and DC01's internet all passed. VyOS's DHCP relay for VLAN 99 had used eth0.20 as its path to DC01, so I moved it to the transit link first. [Issue #42](05-issues.md).
+- Turned on logging for the built-in interzone-default deny, so blocked traffic shows up in the traffic log.
+- Inter-zone traffic currently passes through one temporary, logged allow rule (LAB-temp-allow). Next session I'll replace it with exact rules built from the traffic log.
+- Syslog from the PA to Wazuh isn't working yet. The config is committed, but a capture on the PA's own management port shows it isn't sending anything. [Issue #43](05-issues.md), open.
+
 ---
 
-Next up is the audit GPO fixes and CA01's agent. See the [roadmap](06-roadmap.md).
+Next up is getting PA syslog into Wazuh, then replacing the temporary allow rule. See the [roadmap](06-roadmap.md).

@@ -2,7 +2,7 @@
 
 ## VLANs and the IP plan
 
-The firewall is the gateway for every user and server VLAN, so all the inter-VLAN traffic crosses a security policy and lands in the logs. VyOS stands in as the gateway until I start the Palo Alto trial.
+The firewall is the gateway for every user and server VLAN, so all the inter-VLAN traffic crosses a security policy and lands in the logs. Since Day 9 the Palo Alto (FW01) is the gateway for VLANs 20, 30, 40 and 50. VyOS keeps the home-network edge, NAT, VLAN 10 (management) and VLAN 99 (quarantine), and the two connect over transit VLAN 100.
 
 | VLAN | Name | Subnet | Gateway | What lives there |
 | --- | --- | --- | --- | --- |

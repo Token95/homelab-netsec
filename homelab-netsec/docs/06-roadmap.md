@@ -4,15 +4,16 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 
 ## Next session
 
-- Add to SEC-Audit-Advanced, all Success and Failure: Credential Validation, Kerberos Authentication Service and Kerberos Service Ticket Operations (Account Logon), plus Network Policy Server (Logon/Logoff). Confirm with `auditpol` on DC01 and NPS01, then retest with three bad passwords and look for 4771 in Wazuh ([issues #28](05-issues.md), [#38](05-issues.md)).
-- Wazuh agent and Sysmon on CA01, which has neither yet.
-- Wazuh rule work: add `authentication_success` / `authentication_failed` groups to 100200/100201, a frequency rule for repeated denials from one MAC, and a rule for NPS System Event 18 (shared secret mismatch) ([issues #36](05-issues.md), [#39](05-issues.md)).
-- SIEM health check: alert when no new alerts have been indexed for 30 minutes, and find the gap in `wazuh-alerts-*` to see how long indexing was down ([issue #37](05-issues.md)).
-- Change the Wazuh API (wazuh-wui) and kibanaserver passwords, which are still the shipped defaults.
-- Prove dynamic VLAN assignment: set port 5's PVID to something other than 30 and confirm RADIUS moves the client to VLAN 30.
+- Get PA syslog into Wazuh: check the license (`show system info`), then the service route for syslog. Confirm packets with tcpdump on SEC01 and `decoder.name: paloalto` in Wazuh ([issue #43](05-issues.md)).
+- Replace LAB-temp-allow with exact rules built from the PA traffic log (DNS, Kerberos, LDAP, SMB/GPO, Wazuh 1514/1515, RADIUS from the switch, RDP/SSH from the management PC). Fix MGMT-to-CLIENTS-ssh to use source zone SERVERS.
+- Move VLAN 99 (QUARANTINE) to the PA with a deny-all policy, and prove dynamic VLAN assignment while I'm there.
+- Wazuh rule work: auth groups on 100200/100201, a frequency rule for repeated denials, NPS Event 18 ([issues #36](05-issues.md), [#39](05-issues.md)).
+- SIEM health check for indexing stalls ([issue #37](05-issues.md)).
+- Change the Wazuh API (wazuh-wui) and kibanaserver passwords from the shipped defaults.
+- Zyxel firmware: only V3.80(ABK.x) builds fit this switch. Back up the config first, and give it its own session.
 - Get the 2TB USB detected ([issue #24](05-issues.md)) and set the 500GB USB as a vzdump backup target.
 
-Done on Day 8: 802.1X working on port 5, NPS alerts in Wazuh, the Filebeat fix, the negative test, the lockout policy, and the RADIUS secret rotation. See the [build log](04-build-log.md).
+Done on Day 9: the audit GPO fix, CA01 in the SIEM, and the Palo Alto as gateway for VLANs 20, 30, 40 and 50. See the [build log](04-build-log.md).
 
 ## Network access control
 
