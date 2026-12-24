@@ -198,6 +198,12 @@ I put the PA's management port on VLAN 99, assuming that was management. My own 
 
 VyOS relays DHCP for VLANs 30, 50 and 99 to DC01, with `upstream-interface eth0.20`. Deleting vif 20 would have broken the commit and the relay. I set the upstream to eth0.100 (transit) first, then removed the listen interfaces for each VLAN as it moved. On the PA, the relay is set per subinterface under Network > DHCP > DHCP Relay.
 
-### #43 — PA isn't sending syslog (open)
+### #43 — PA isn't sending syslog (closed, PA removed)
 
 The syslog server profile (10.10.40.10, UDP 514, BSD), the System and Config log settings and the `default` forwarding profile (traffic and threat) all send to WAZUH, and it's committed. Wazuh has a syslog `<remote>` on 514/udp allowed from 10.10.10.4. Management can ping SEC01. But tcpdump on SEC01, on VyOS eth0.10 and on the PA's own management port (`tcpdump filter "udp port 514"`) all show zero packets, and the config log has every commit. So the logs exist and aren't being sent. `show system info` shows `serial: unknown` and `vm-license: none` on PAN-OS 11.2.3-h3, so the firewall was never licensed. Next step is activating the auth code (Device > Licenses), then retesting. If syslog still doesn't send after that, check the syslog service route. The match lists first had no `send-syslog` action at all, because the profile has to be added inside each match list's Syslog box.
+
+Closed Dec 24: the PA was removed instead of licensed (see the build log). Lessons for any firewall: confirm the license before building on it, and on PAN-OS the syslog profile has to be added inside each log-settings match list.
+
+### #44 — Management PC changed address after a router outage
+
+Google Wifi went down overnight. My PC came back on .20/.21 instead of .250, and every VyOS destination NAT rule is limited to source .250, so all the lab forwards stopped working from my PC. The fix is a DHCP reservation for the management PC on the home router. Restricting the forwards to one address is right, but that address has to be pinned.

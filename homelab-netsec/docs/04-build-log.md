@@ -124,6 +124,12 @@ Closed out the audit gap from Day 8, got CA01 into the SIEM, then put the Palo A
 - Inter-zone traffic currently passes through one temporary, logged allow rule (LAB-temp-allow). Next session I'll replace it with exact rules built from the traffic log.
 - Syslog from the PA to Wazuh isn't working yet. The config is committed, but a capture on the PA's own management port shows it isn't sending anything. [Issue #43](05-issues.md), open.
 
+## Dec 24 — Removing the Palo Alto
+
+The PA was never licensed, and the only way to license it was through my employer's Palo Alto account, which I won't use for a personal lab. So it's gone. I shut FW01 down, gave the 10.10.x.1 gateways and DHCP relays back to VyOS, removed the static routes and the PA's management forward, then destroyed VM 150 and deleted the image. VLAN 100 stays for the next firewall. OPNsense replaces it, using the same design and the same one-VLAN-at-a-time cutover.
+
+The home router also had an outage overnight. My PC came back with a different address, and since every VyOS port forward only allows the management PC's address, the lab looked down when it wasn't. That needs a DHCP reservation for the management PC.
+
 ---
 
-Next up is getting PA syslog into Wazuh, then replacing the temporary allow rule. See the [roadmap](06-roadmap.md).
+Next up is OPNsense. See the [roadmap](06-roadmap.md).
