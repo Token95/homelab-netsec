@@ -4,7 +4,7 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 
 ## Next session
 
-- Get PA syslog into Wazuh: check the license (`show system info`), then the service route for syslog. Confirm packets with tcpdump on SEC01 and `decoder.name: paloalto` in Wazuh ([issue #43](05-issues.md)).
+- Get PA syslog into Wazuh: activate the license first (it shows `vm-license: none`), then retest and check the service route if needed for syslog. Confirm packets with tcpdump on SEC01 and `decoder.name: paloalto` in Wazuh ([issue #43](05-issues.md)).
 - Replace LAB-temp-allow with exact rules built from the PA traffic log (DNS, Kerberos, LDAP, SMB/GPO, Wazuh 1514/1515, RADIUS from the switch, RDP/SSH from the management PC). Fix MGMT-to-CLIENTS-ssh to use source zone SERVERS.
 - Move VLAN 99 (QUARANTINE) to the PA with a deny-all policy, and prove dynamic VLAN assignment while I'm there.
 - Wazuh rule work: auth groups on 100200/100201, a frequency rule for repeated denials, NPS Event 18 ([issues #36](05-issues.md), [#39](05-issues.md)).
