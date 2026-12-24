@@ -4,6 +4,7 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 
 ## Next session
 
+- Waiting on the Palo Alto license. If it isn't sorted by Dec 24, switch to plan B: OPNsense as FW02 on pve-client, using the same transit VLAN 100 and VLAN 20/30/40/50 design, with the VLANs moved over one at a time like on Day 9. The unlicensed PA stays around for PAN-OS rule practice.
 - Get PA syslog into Wazuh: activate the license first (it shows `vm-license: none`), then retest and check the service route if needed for syslog. Confirm packets with tcpdump on SEC01 and `decoder.name: paloalto` in Wazuh ([issue #43](05-issues.md)).
 - Replace LAB-temp-allow with exact rules built from the PA traffic log (DNS, Kerberos, LDAP, SMB/GPO, Wazuh 1514/1515, RADIUS from the switch, RDP/SSH from the management PC). Fix MGMT-to-CLIENTS-ssh to use source zone SERVERS.
 - Move VLAN 99 (QUARANTINE) to the PA with a deny-all policy, and prove dynamic VLAN assignment while I'm there.
