@@ -130,6 +130,20 @@ The PA was never licensed, and the only way to license it was through my employe
 
 The home router also had an outage overnight. My PC came back with a different address, and since every VyOS port forward only allows the management PC's address, the lab looked down when it wasn't. That needs a DHCP reservation for the management PC.
 
+## Day 10 (Dec 24 and Dec 26) — OPNsense in front of every VLAN
+
+Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and moved VLANs 30, 50, 40 and 20 behind it. VyOS now only owns eth0 (home side), VLAN 10, VLAN 99 and the transit link.
+
+- The console's VLAN setup wouldn't create a VLAN on the trunk NIC, so I let Proxmox do the tagging instead: one virtio NIC per VLAN. net0 tag 10 = LAN (management, 10.10.10.4), net1 tag 100 = WAN (transit, 10.10.100.2/29), net2 tag 30 = CLIENTS, net3 tag 50 = RED, net4 tag 40 = SECURITY, net5 tag 20 = SERVERS. [Issue #46](05-issues.md).
+- The WAN static IP was saved in config.xml but wasn't applied after the first reboot. `configctl interface reconfigure wan` fixed it. [Issue #47](05-issues.md).
+- GUI reached from my PC through VyOS on 8444. VyOS masquerades that traffic onto VLAN 10 so replies come back the same way, and OPNsense needed 192.168.86.14 added as an alternate hostname before it would accept the login. [Issue #48](05-issues.md).
+- WAN is a private transit link, so I turned off *Block private networks* and *Block bogons* on it and disabled outbound NAT. VyOS does the only NAT, so Wazuh sees real client addresses.
+- The rollback from the Palo Alto on Dec 24 had silently left VyOS without its VLAN 20 and 40 addresses. RADIUS from the switch and the DHCP relay looped between VyOS and OPNsense, 802.1X failed, and CLIENT01 couldn't even reach its gateway. The OPNsense live log showed switch-to-NPS traffic arriving on WAN, which gave it away. [Issue #45](05-issues.md).
+- Cutover order was 30, 50, 40, 20. Each VLAN: add the NIC, assign the interface and save without applying, remove the vif on VyOS and route the subnet to 10.10.100.2, apply on OPNsense, then `show interfaces` on VyOS.
+- Rules right now: a logged temp allow on CLIENTS, SERVERS and SECURITY; DHCP (68 to 67) on CLIENTS and RED; RED gets DNS from OPNsense, a block to all RFC1918 space (lab and home network), then internet. WAN only lets in RDP and the Wazuh dashboard and SSH from my PC, RADIUS from the switch (10.10.10.2) to NPS01, and ICMP from VyOS. Two temp rules I made had the wrong source or a source port set, which blocked SERVERS and SECURITY from the internet and cut the Wazuh agents off. The live log showed it. [Issue #49](05-issues.md).
+- RED isolation is configured but not tested yet. A ping that the firewall sends itself skips the RED rules, so it needs a real VM on VLAN 50.
+- OPNsense remote logging to SEC01 on UDP 514. tcpdump shows the packets arrive and keep their real source (10.10.40.1) through Docker. Wazuh was rejecting them because `allowed-ips` still had the Palo Alto's address. Fixed and restarted. Firewall events still don't show up as alerts. [Issue #50](05-issues.md), open.
+
 ---
 
-Next up is OPNsense. See the [roadmap](06-roadmap.md).
+Next up: firewall alerts in Wazuh, then exact rules. See the [roadmap](06-roadmap.md).

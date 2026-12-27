@@ -4,10 +4,11 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 
 ## Next session
 
+- Firewall alerts in Wazuh ([issue #50](05-issues.md)): confirm a raw filterlog line decodes as `pf` with wazuh-logtest, override rule 87701 without `no_log`, and add rules for RED reaching private space (high severity) and port scans.
+- Build a small VM on VLAN 50 and prove RED isolation: internet works, lab and home network are blocked and alert.
+- Replace the temp allow rules with exact rules built from the firewall log (AD, DNS, Wazuh agents 1514/1515, RDP from MGMT, SSH from SERVERS to CLIENTS). Then disable LAB-to-CLIENTS-temp and LAB-to-SECURITY-temp.
 - DHCP reservation for the management PC at 192.168.86.250 ([issue #44](05-issues.md)).
-- OPNsense as the lab firewall: VM on pve-client, management on VLAN 10, transit on VLAN 100 (10.10.100.2), then move VLANs 30, 50, 40 and 20 off VyOS one at a time with DHCP relay to DC01. Same steps as the Day 9 PA cutover.
-- Policy: start with one logged temporary rule, then replace it with exact rules from the firewall log. RED gets internet only. Log the default deny.
-- Firewall syslog into Wazuh, and confirm the decoders parse it.
+- Reboot FW02 once and confirm WAN keeps 10.10.100.2 ([issue #47](05-issues.md)).
 - Move VLAN 99 (QUARANTINE) to the firewall with deny-all, and prove dynamic VLAN assignment.
 - Wazuh rule work: auth groups on 100200/100201, a frequency rule for repeated denials, NPS Event 18 ([issues #36](05-issues.md), [#39](05-issues.md)).
 - SIEM health check for indexing stalls ([issue #37](05-issues.md)).
@@ -40,7 +41,7 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 
 ## Firewall
 
-- OPNsense as the lab firewall (the Palo Alto was dropped on Dec 24 because licensing it would have meant using my employer's account). Move the gateways from VyOS and build the policy so every inter-VLAN flow is logged.
+- ~~OPNsense as the lab firewall~~ Done Day 10: FW02 is the gateway for VLANs 20, 30, 40 and 50. Still to do: exact rules in place of the temp allows. (The Palo Alto was dropped on Dec 24 because licensing it would have meant using my employer's account.)
 - User-ID reading the DCs, security profiles, and syslog to Wazuh.
 - Remote-access VPN with Duo RADIUS: a Duo Authentication Proxy VM doing primary auth against DC01 over LDAPS (cert from the lab CA), with the firewall (OPNsense) as its RADIUS client; GlobalProtect is gone with the PA, so the VPN becomes WireGuard or OpenVPN on OPNsense. Same proxy for MFA on firewall admin logins. Proxy logs to Wazuh to detect push spam (T1621).
 - Translate the whole policy to OPNsense before the trial ends, as practice moving config between vendors.

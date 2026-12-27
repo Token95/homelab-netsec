@@ -207,3 +207,29 @@ Closed Dec 24: the PA was removed instead of licensed (see the build log). Lesso
 ### #44 — Management PC changed address after a router outage
 
 Google Wifi went down overnight. My PC came back on .20/.21 instead of .250, and every VyOS destination NAT rule is limited to source .250, so all the lab forwards stopped working from my PC. The fix is a DHCP reservation for the management PC on the home router. Restricting the forwards to one address is right, but that address has to be pinned.
+
+### #45 — Rollback left VyOS without two gateways
+
+After removing the Palo Alto I re-added the VLAN 20, 30, 40 and 50 addresses on VyOS, but 20 and 40 never came back. Nothing obvious broke at first. Then the switch's RADIUS packets to NPS01 and the DHCP relay to DC01 started looping between VyOS and OPNsense, so 802.1X failed and port 5 never opened. Fix: re-add the vifs and delete the stale static routes. Lesson: run `show interfaces` and `show ip route` after every gateway change, not just after the ones that feel risky.
+
+### #46 — OPNsense console wouldn't create a VLAN on a trunk NIC
+
+Option 1 asked for VLANs, took vtnet1 and tag 100, but never offered the VLAN as a WAN choice. I stopped fighting it and gave the VM one Proxmox NIC per VLAN with the tag set on the NIC. It's easier to read in the GUI anyway, and each interface name matches a VLAN.
+
+### #47 — WAN static IP saved but not applied
+
+After a reboot WAN came up with no address, even though config.xml had 10.10.100.2/29. Setting it by hand proved layer 2 was fine, and `configctl interface reconfigure wan` made OPNsense apply its own config. Watch it after the next reboot.
+
+### #48 — OPNsense GUI refused logins through the port forward
+
+"HTTP_REFERER does not match." The browser shows VyOS's address (192.168.86.14), which OPNsense doesn't know about. Added it under alternate hostnames from the console shell (the console mangled a long sed line, so type it carefully or use vi). Also needed a VyOS source NAT rule so replies to my PC go back through VLAN 10 and don't leak out WAN.
+
+### #49 — Temp allow rules with the wrong source
+
+SERVERS-temp-allow had source SECURITY net, and one SECURITY rule had a source port set. Inbound on both interfaces hit the default deny, so DC01, NPS01 and SEC01 lost the internet and the agents lost the manager. RDP and the dashboard still worked because they come in on WAN, which made it look like a routing problem. The live log showed the default deny on SERVERS and SECURITY in a few seconds.
+
+### #50 — OPNsense logs reach Wazuh but don't alert (open)
+
+Two parts. First, `allowed-ips` in ossec.conf still had the Palo Alto's address, so remoted logged `Message from '10.10.40.1' not allowed`. That's fixed in the container copy and the host copy, and the manager restarted. Also, my user isn't in the docker group, so the restart I thought I ran never happened without sudo.
+
+Second, the built-in pfSense rule that OPNsense filter logs land on (87701, drop event) has `no_log`, so a single block never becomes an alert. Only 18 blocks from one source in 45 seconds trip 87702. Fix: override 87701 without `no_log` and add lab-specific rules (see the roadmap).
