@@ -228,8 +228,10 @@ After a reboot WAN came up with no address, even though config.xml had 10.10.100
 
 SERVERS-temp-allow had source SECURITY net, and one SECURITY rule had a source port set. Inbound on both interfaces hit the default deny, so DC01, NPS01 and SEC01 lost the internet and the agents lost the manager. RDP and the dashboard still worked because they come in on WAN, which made it look like a routing problem. The live log showed the default deny on SERVERS and SECURITY in a few seconds.
 
-### #50 — OPNsense logs reach Wazuh but don't alert (open)
+### #50 — OPNsense logs reach Wazuh but don't alert (mostly fixed Dec 27)
 
 Two parts. First, `allowed-ips` in ossec.conf still had the Palo Alto's address, so remoted logged `Message from '10.10.40.1' not allowed`. That's fixed in the container copy and the host copy, and the manager restarted. Also, my user isn't in the docker group, so the restart I thought I ran never happened without sudo.
 
 Second, the built-in pfSense rule that OPNsense filter logs land on (87701, drop event) has `no_log`, so a single block never becomes an alert. Only 18 blocks from one source in 45 seconds trip 87702. Fix: override 87701 without `no_log` and add lab-specific rules (see the roadmap).
+
+Dec 27 update: the remote log target on OPNsense only had configd and audit picked, so no `filterlog` lines were being sent at all. Added "filter". wazuh-logtest decodes them as `pf` with srcip, dstip and action. Overrode 87701 without `no_log` in local_rules.xml, restarted the manager (logtest loads rules fresh, the running manager doesn't), and 24 block alerts landed in the indexer. Still to do: my burst rule 100302 never fires because the built-in 87702 catches the same burst first, so 100302 gets removed. The RED escape rules 100300/100301 are untested until there's a VM on VLAN 50. Also FW02's clock was 5 hours ahead until I set the timezone to America/New_York. Turning logall on means editing the host copy (config/wazuh_cluster/wazuh_manager.conf), because a restart reloads it.

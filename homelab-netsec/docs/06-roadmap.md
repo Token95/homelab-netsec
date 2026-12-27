@@ -4,7 +4,7 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 
 ## Next session
 
-- Firewall alerts in Wazuh ([issue #50](05-issues.md)): confirm a raw filterlog line decodes as `pf` with wazuh-logtest, override rule 87701 without `no_log`, and add rules for RED reaching private space (high severity) and port scans.
+- Firewall alert cleanup ([issue #50](05-issues.md)): remove rule 100302 (87702 covers it), a saved Discover view for FW02 blocks, and tune noisy blocks.
 - Build a small VM on VLAN 50 and prove RED isolation: internet works, lab and home network are blocked and alert.
 - Replace the temp allow rules with exact rules built from the firewall log (AD, DNS, Wazuh agents 1514/1515, RDP from MGMT, SSH from SERVERS to CLIENTS). Then disable LAB-to-CLIENTS-temp and LAB-to-SECURITY-temp.
 - DHCP reservation for the management PC at 192.168.86.250 ([issue #44](05-issues.md)).
