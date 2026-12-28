@@ -155,7 +155,11 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - Two finds along the way. CA01 had 1.1.1.1 as a second DNS server and SEC01 had it too, so they were quietly skipping DC01 ([issue #52](05-issues.md)). And CA01 was activated against an unofficial public KMS server, checking in over TCP 1688 every two hours. DC01 and NPS01 run the legitimate evaluation edition ([issue #53](05-issues.md)).
 - DNS for the whole lab broke when I turned off the SERVERS temp allow, because DC01-dns-out didn't match. dig over TCP answered for the internal zone but google.com got SERVFAIL, which pointed at DC01's forwarding, not at UDP. Rebuilt the rule with the source as 10.10.20.10/32 ([issue #54](05-issues.md)).
 - Live View sorts by timestamp, and FW02's clock was 5 hours fast until I set the timezone, so old entries dated Dec 28 sat on top of every real one ([issue #51](05-issues.md)).
+- Evening: cleaned the KMS activator off CA01. Cleared the KMS host and key, removed the `\Activation-Renewal` scheduled task and its folder, ran a Defender full scan, and added a logged block for TCP 1688 on SERVERS ([issue #53](05-issues.md)).
+- Went through the critical and high Wazuh alerts. The critical ones were Vulnerability Detector findings on CLIENT01's kernel (linux-image-6.8.0-163), which need a patch and reboot. The highs were false positives: rule 92058 is `sdbinst.exe -m -bg` from the Program Compatibility service, and rule 61640 is `explorer.exe /NoUACCheck`, which starts at every RDP logon. Wrote tuning rules 100310 and 100311 (level 3, matched on parent command line) and a 1688 alert, 100320. None of them are in yet.
+- Then DC01 and NPS01 started shutting down every hour. The event log pointed at `wlms.exe` with "license period expired", and `slmgr /dlv` showed no product key at all. The evaluation key had been removed the same evening, most likely by running the `/upk` cleanup on more than CA01. Rearm was used up, and the in-place repair on NPS01 only offered a clean install ([issue #55](05-issues.md)).
+- Decided to rebuild identity on free software instead of Windows Server: Samba AD with DNS and Kea DHCP on dc01, step-ca on ca01, and FreeRADIUS on rad01, keeping the same IPs and domain name. Plan in [07](07-linux-identity-rebuild.md).
 
 ---
 
-Next up: RED isolation test with a real VM, and CA01 licensing. See the [roadmap](06-roadmap.md).
+Next up: phase 0 and 1 of the identity rebuild (park the old VMs, build dc01 on Samba AD). See the [roadmap](06-roadmap.md).
