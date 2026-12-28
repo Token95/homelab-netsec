@@ -244,10 +244,12 @@ FW02's clock was 5 hours ahead of real time until I set the timezone. Those entr
 
 CA01 had 10.10.20.10 and 1.1.1.1, and SEC01 had the same. Domain members should only use the DC: anything answered by 1.1.1.1 can't resolve AD names, and those lookups never reach DC01's logs. Fixed with Set-DnsClientServerAddress on CA01 and netplan on SEC01. DC01 points at itself, which is correct.
 
-### #53 — CA01 activated against an unofficial KMS server
+### #53 — CA01 activated against an unofficial KMS server (cleaned up Dec 27)
 
 `slmgr /dlv` on CA01 showed VOLUME_KMSCLIENT with a KMS host of 108.181.4.2:1688. Microsoft doesn't run public KMS servers, so this is a third-party activation host, and CA01 was contacting it every two hours. DC01 and NPS01 run the Windows Server 2025 evaluation edition (TIMEBASED_EVAL). Plan: clear it with `slmgr /ckms`, `/upk` and `/cpky`, block TCP 1688 outbound with logging, and rebuild CA01 from the evaluation ISO at some point. The exact rules already stop it from reaching that host.
 
 ### #54 — Lab DNS broke when the SERVERS temp rule went away
 
 DC01 forwards to 1.1.1.1 and 9.9.9.9, and the DC01-dns-out rule wasn't matching. With the temp rule gone, internal names still resolved but every internet name got SERVFAIL. At first it looked UDP-specific, because the dig that worked over TCP happened to ask for an internal name. Changing one thing at a time (same name over UDP, internet name over TCP) showed it was the forwarders. Rebuilt the rule with source 10.10.20.10/32, TCP/UDP, destination not PRIVATE_NETS, port 53.
+
+Dec 27 cleanup for #53: cleared the KMS host and removed the key (`slmgr /ckms`, `/upk`, `/cpky`). Found the activator's persistence, a non-Microsoft scheduled task `\Activation-Renewal` running `C:\Program Files\Activation-Renewal\Activation_task.cmd`, and removed the task and folder. No SppExtComObjHook.dll and no IFEO hook. Ran a Defender full scan. Added `block-KMS-1688` (logged) at the top of SERVERS so any return shows up by name. CA01 now runs unactivated. A rebuild from the evaluation ISO is on the roadmap.

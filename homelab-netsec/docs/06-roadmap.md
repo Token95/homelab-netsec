@@ -6,7 +6,7 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 
 - Firewall alert cleanup ([issue #50](05-issues.md)): remove rule 100302 (87702 covers it), a saved Discover view for FW02 blocks, and tune noisy blocks.
 - Build a small VM on VLAN 50 and prove RED isolation: internet works, lab and home network are blocked and alert.
-- CA01: clear the unofficial KMS host, add a logged block for TCP 1688, and plan a rebuild from the evaluation ISO ([issue #53](05-issues.md)). Then look at the critical and high Wazuh alerts from Dec 27.
+- Review the critical and high Wazuh alerts from Dec 27. Later, rebuild CA01 from the evaluation ISO ([issue #53](05-issues.md)).
 - After a few days with no breakage, delete the disabled temp rules.
 - DHCP reservation for the management PC at 192.168.86.250 ([issue #44](05-issues.md)).
 - Reboot FW02 once and confirm WAN keeps 10.10.100.2 ([issue #47](05-issues.md)).
