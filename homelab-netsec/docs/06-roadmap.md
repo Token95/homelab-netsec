@@ -4,6 +4,7 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 
 ## Next session
 
+- Identity rebuild on Samba AD, FreeRADIUS and step-ca ([plan](07-linux-identity-rebuild.md), [issue #55](05-issues.md)). This comes before everything else below.
 - Firewall alert cleanup ([issue #50](05-issues.md)): remove rule 100302 (87702 covers it), a saved Discover view for FW02 blocks, and tune noisy blocks.
 - Build a small VM on VLAN 50 and prove RED isolation: internet works, lab and home network are blocked and alert.
 - Review the critical and high Wazuh alerts from Dec 27. Later, rebuild CA01 from the evaluation ISO ([issue #53](05-issues.md)).
