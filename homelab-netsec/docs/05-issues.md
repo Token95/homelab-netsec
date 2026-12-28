@@ -235,3 +235,19 @@ Two parts. First, `allowed-ips` in ossec.conf still had the Palo Alto's address,
 Second, the built-in pfSense rule that OPNsense filter logs land on (87701, drop event) has `no_log`, so a single block never becomes an alert. Only 18 blocks from one source in 45 seconds trip 87702. Fix: override 87701 without `no_log` and add lab-specific rules (see the roadmap).
 
 Dec 27 update: the remote log target on OPNsense only had configd and audit picked, so no `filterlog` lines were being sent at all. Added "filter". wazuh-logtest decodes them as `pf` with srcip, dstip and action. Overrode 87701 without `no_log` in local_rules.xml, restarted the manager (logtest loads rules fresh, the running manager doesn't), and 24 block alerts landed in the indexer. Still to do: my burst rule 100302 never fires because the built-in 87702 catches the same burst first, so 100302 gets removed. The RED escape rules 100300/100301 are untested until there's a VM on VLAN 50. Also FW02's clock was 5 hours ahead until I set the timezone to America/New_York. Turning logall on means editing the host copy (config/wazuh_cluster/wazuh_manager.conf), because a restart reloads it.
+
+### #51 — Live View showed hours-old entries on top
+
+FW02's clock was 5 hours ahead of real time until I set the timezone. Those entries are stamped Dec 28, so Live View's newest-first sort kept them above everything logged after the fix, and twice I read stale data as "nothing is hitting the temp rule". Filter Live View by rule name, IP or date (`2026-12-27T19`) instead of trusting the top of the list. Set the timezone at install.
+
+### #52 — Servers using 1.1.1.1 as a second DNS server
+
+CA01 had 10.10.20.10 and 1.1.1.1, and SEC01 had the same. Domain members should only use the DC: anything answered by 1.1.1.1 can't resolve AD names, and those lookups never reach DC01's logs. Fixed with Set-DnsClientServerAddress on CA01 and netplan on SEC01. DC01 points at itself, which is correct.
+
+### #53 — CA01 activated against an unofficial KMS server
+
+`slmgr /dlv` on CA01 showed VOLUME_KMSCLIENT with a KMS host of 108.181.4.2:1688. Microsoft doesn't run public KMS servers, so this is a third-party activation host, and CA01 was contacting it every two hours. DC01 and NPS01 run the Windows Server 2025 evaluation edition (TIMEBASED_EVAL). Plan: clear it with `slmgr /ckms`, `/upk` and `/cpky`, block TCP 1688 outbound with logging, and rebuild CA01 from the evaluation ISO at some point. The exact rules already stop it from reaching that host.
+
+### #54 — Lab DNS broke when the SERVERS temp rule went away
+
+DC01 forwards to 1.1.1.1 and 9.9.9.9, and the DC01-dns-out rule wasn't matching. With the temp rule gone, internal names still resolved but every internet name got SERVFAIL. At first it looked UDP-specific, because the dig that worked over TCP happened to ask for an internal name. Changing one thing at a time (same name over UDP, internet name over TCP) showed it was the forwarders. Rebuilt the rule with source 10.10.20.10/32, TCP/UDP, destination not PRIVATE_NETS, port 53.

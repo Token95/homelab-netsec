@@ -144,6 +144,18 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - RED isolation is configured but not tested yet. A ping that the firewall sends itself skips the RED rules, so it needs a real VM on VLAN 50.
 - OPNsense remote logging to SEC01 on UDP 514. tcpdump shows the packets arrive and keep their real source (10.10.40.1) through Docker. Wazuh was rejecting them because `allowed-ips` still had the Palo Alto's address. Fixed and restarted. Firewall events still don't show up as alerts. [Issue #50](05-issues.md), open.
 
+## Day 11 (Dec 27) — Firewall alerts and exact rules
+
+- Firewall block alerts now land in Wazuh. OPNsense wasn't sending the `filter` log at all, and the built-in pfSense rule 87701 has `no_log`. Fixed both ([issue #50](05-issues.md)).
+- Replaced every temporary allow rule with exact rules, one interface at a time: add the exact rules above the temp allow, watch what still hits the temp allow, fill the gaps, then disable it.
+  - **CLIENTS:** AD to DC01 (DNS, Kerberos, LDAP, SMB, RPC, kpasswd, GC, NTP), PKI and CRL to CA01, Wazuh agent ports to SEC01, web and ping to the internet only (destination is "not RFC1918").
+  - **SERVERS:** Wazuh agent ports to SEC01, web and ping to the internet only, DNS and NTP out from DC01 only, SSH to CLIENTS.
+  - **SECURITY:** DNS to DC01, web, NTP and ping to the internet only.
+  - Disabled the WAN temp rules too. Every agent is still Active, and DNS, internet, RDP, SSH and the dashboard all work.
+- Two finds along the way. CA01 had 1.1.1.1 as a second DNS server and SEC01 had it too, so they were quietly skipping DC01 ([issue #52](05-issues.md)). And CA01 was activated against an unofficial public KMS server, checking in over TCP 1688 every two hours. DC01 and NPS01 run the legitimate evaluation edition ([issue #53](05-issues.md)).
+- DNS for the whole lab broke when I turned off the SERVERS temp allow, because DC01-dns-out didn't match. dig over TCP answered for the internal zone but google.com got SERVFAIL, which pointed at DC01's forwarding, not at UDP. Rebuilt the rule with the source as 10.10.20.10/32 ([issue #54](05-issues.md)).
+- Live View sorts by timestamp, and FW02's clock was 5 hours fast until I set the timezone, so old entries dated Dec 28 sat on top of every real one ([issue #51](05-issues.md)).
+
 ---
 
-Next up: firewall alerts in Wazuh, then exact rules. See the [roadmap](06-roadmap.md).
+Next up: RED isolation test with a real VM, and CA01 licensing. See the [roadmap](06-roadmap.md).
