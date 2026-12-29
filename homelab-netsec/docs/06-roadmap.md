@@ -5,10 +5,10 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 ## Next session
 
 - SW01 and RTR01: syslog to Wazuh, NTP (dc01 once built), save sanitized configs, delete the VyOS VM and retire the Zyxel after a week. Later: zone-based firewall or VPN on RTR01 (securityk9 is enabled).
-- Identity rebuild on Samba AD, FreeRADIUS and step-ca ([plan](07-linux-identity-rebuild.md), [issue #55](05-issues.md)). This comes before everything else below.
+- Identity rebuild on Samba AD, FreeRADIUS and step-ca ([plan](07-linux-identity-rebuild.md), [issue #55](05-issues.md)). Phases 0 to 3 are done and 802.1X works on rad01. Next: the LDAP group and CRL checks on rad01, then join and monitor, dc02 and rad02, backups and failover tests. This comes before everything else below.
 - Firewall alert cleanup ([issue #50](05-issues.md)): remove rule 100302 (87702 covers it), a saved Discover view for FW02 blocks, and tune noisy blocks.
 - Build a small VM on VLAN 50 and prove RED isolation: internet works, lab and home network are blocked and alert.
-- Review the critical and high Wazuh alerts from Dec 27. Later, rebuild CA01 from the evaluation ISO ([issue #53](05-issues.md)).
+- Review the critical and high Wazuh alerts from Dec 27.
 - After a few days with no breakage, delete the disabled temp rules.
 - DHCP reservation for the management PC at 192.168.86.250 ([issue #44](05-issues.md)).
 - Reboot FW02 once and confirm WAN keeps 10.10.100.2 ([issue #47](05-issues.md)).
@@ -17,7 +17,7 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 - SIEM health check for indexing stalls ([issue #37](05-issues.md)).
 - Change the Wazuh API (wazuh-wui) and kibanaserver passwords from the shipped defaults.
 - Zyxel firmware: only V3.80(ABK.x) builds fit this switch. Back up the config first, and give it its own session.
-- Get the 2TB USB detected ([issue #24](05-issues.md)) and set the 500GB USB as a vzdump backup target.
+- Get the 2TB USB detected ([issue #24](05-issues.md)) and set the 500GB USB as a vzdump backup target (phase 8 of the [rebuild plan](07-linux-identity-rebuild.md)).
 
 ## Network access control
 
