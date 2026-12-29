@@ -4,6 +4,7 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 
 ## Next session
 
+- In order: SSH from PuTTY to SW01 and RTR01 (retire console for day-to-day work), Wazuh agents on dc01, ca01 and rad01 (and remove old agents 001, 002, 004), then backups (phase 8 of the rebuild plan).
 - SW01 and RTR01: syslog to Wazuh, NTP (dc01 once built), save sanitized configs, delete the VyOS VM and retire the Zyxel after a week. Later: zone-based firewall or VPN on RTR01 (securityk9 is enabled).
 - Identity rebuild on Samba AD, FreeRADIUS and step-ca ([plan](07-linux-identity-rebuild.md), [issue #55](05-issues.md)). Phases 0 to 3 are done and 802.1X works on rad01. Next: the LDAP group and CRL checks on rad01, then join and monitor, dc02 and rad02, backups and failover tests. This comes before everything else below.
 - Firewall alert cleanup ([issue #50](05-issues.md)): remove rule 100302 (87702 covers it), a saved Discover view for FW02 blocks, and tune noisy blocks.
