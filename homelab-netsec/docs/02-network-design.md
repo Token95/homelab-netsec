@@ -2,7 +2,7 @@
 
 ## VLANs and the IP plan
 
-The firewall is the gateway for every user and server VLAN, so all the inter-VLAN traffic crosses a security policy and lands in the logs. Since Day 10, OPNsense (FW02) is the gateway for VLANs 20, 30, 40 and 50, over transit VLAN 100 (VyOS 10.10.100.1, FW02 10.10.100.2). VyOS keeps the home-network edge, NAT, VLAN 10 (management) and VLAN 99 (quarantine). The Palo Alto ran for one night (Day 9) and was removed on Dec 24.
+The firewall is the gateway for every user and server VLAN, so all the inter-VLAN traffic crosses a security policy and lands in the logs. Since Day 10, OPNsense (FW02) is the gateway for VLANs 20, 30, 40 and 50, over transit VLAN 100 (VyOS 10.10.100.1, FW02 10.10.100.2). VyOS kept the home-network edge, NAT, VLAN 10 (management) and VLAN 99 (quarantine) until Dec 28, when a Cisco ISR4331 (RTR01) took over the same job with the same addresses. A Catalyst 3560G (SW01) replaced the Zyxel the same day. The Palo Alto ran for one night (Day 9) and was removed on Dec 24.
 
 | VLAN | Name | Subnet | Gateway | What lives there |
 | --- | --- | --- | --- | --- |

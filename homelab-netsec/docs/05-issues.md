@@ -261,3 +261,9 @@ Both servers started powering off about once an hour. The System log showed even
 One server then showed ServerStandard with a VOLUME_KMSCLIENT GVLK (hostname not confirmed yet) and `/ato` failing with 0x8007232B, since the lab has no KMS host. An in-place repair from the evaluation ISO on NPS01 offered only "Nothing" (a clean install), so it was cancelled. Clean options were a snapshot, an in-place repair or a reinstall. Decided instead to move identity to Samba AD, FreeRADIUS and step-ca (see [07](07-linux-identity-rebuild.md)).
 
 Lesson: activation and licensing commands change the machine they run on with no confirmation. Check `hostname` before running them, and snapshot first.
+
+### #56 — RTR01 up/up on both links but no ARP replies (Dec 28)
+
+After the cutover RTR01 couldn't ping the Google Wifi or FW02, and `show arp` showed 10.10.100.2 as Incomplete and nothing for 192.168.86.1. Both interfaces were up/up, so it looked fine at layer 1. `show cdp neighbors` on SW01 showed the router's Gi0/0/1 (the trunk) on Gi0/7 (the VLAN 86 access port), so the cables were swapped: the untagged WAN landed in native VLAN 999 and the tagged subinterfaces hit an access port. Swapped them and both pinged. Label the cables, and check CDP and the MAC table before debugging anything above layer 2.
+
+Two other things from the same night. A ping sourced from an inside interface (`ping 8.8.8.8 source Gi0/0/1.100`) fails even when NAT works, because IOS XE doesn't NAT traffic the router generates itself. Test NAT from a host behind it. And the FW02 GUI forward now needs a WAN rule; to add it the first time, I disabled pf from the FW02 console shell (`pfctl -d`), added the rule in the GUI, then turned pf back on with `pfctl -e`.

@@ -160,6 +160,13 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - Then DC01 and NPS01 started shutting down every hour. The event log pointed at `wlms.exe` with "license period expired", and `slmgr /dlv` showed no product key at all. The evaluation key had been removed the same evening, most likely by running the `/upk` cleanup on more than CA01. Rearm was used up, and the in-place repair on NPS01 only offered a clean install ([issue #55](05-issues.md)).
 - Decided to rebuild identity on free software instead of Windows Server: Samba AD with DNS and Kea DHCP on dc01, step-ca on ca01, and FreeRADIUS on rad01, keeping the same IPs and domain name. Plan in [07](07-linux-identity-rebuild.md).
 
+## Day 12 (Dec 28) — Cisco switch and router replace the Zyxel and VyOS
+
+- New hardware: a Catalyst WS-C3560G-24PS (IOS 12.2(55)SE12, the last release for it, IP Base) and an ISR4331 (IOS XE 16.6.4, securityk9 enabled).
+- SW01: wiped it (`write erase`, deleted vlan.dat), then built a baseline on the bench. VLANs 10, 20, 30, 40, 50, 99 and 100, plus 86 HOME (native on the Proxmox trunks, so nothing lives on VLAN 1) and 999 BLACKHOLE for unused ports, which are also shut. `no vstack` (Smart Install, CVE-2018-0171), HTTP and HTTPS servers off, SSH v2 only with an ACL, local login on console and vty. It reuses the Zyxel's addresses, 192.168.86.2 and 10.10.10.2, so the RADIUS rule on FW02 still matches. Port 5 is plain VLAN 30 until FreeRADIUS exists. My PC is on Gi0/9 in VLAN 86, the home side, with nothing on the lab VLANs.
+- RTR01: wiped it and rebuilt the VyOS job with the same addresses. Gi0/0/0 is the WAN (192.168.86.14), Gi0/0/1 is a trunk with .10, .99 and .100 subinterfaces, static routes for 10.10.20-50 to FW02, PAT for 10.10.0.0/16, and static NAT for the six port forwards. An inbound ACL on the WAN lets only the management PC use the forwards and SSH. The web UI is off (CVE-2023-20198). The FW02 GUI forward (8444) now goes to FW02's WAN address instead of its LAN with source NAT, and a new FW02 WAN rule (MGMT-PC-to-FW02-GUI) allows it.
+- Cutover: moved the cables from the Zyxel to the same SW01 ports, then shut VyOS down (onboot off, kept as rollback) and cabled RTR01. RTR01 got no ARP replies on either link at first. CDP on SW01 showed the router's trunk port in the VLAN 86 access port: the two cables were swapped ([issue #56](05-issues.md)). After the swap, everything passed: internet from the lab, Wazuh, SSH to SEC01, the FW02 GUI and SSH to both Cisco boxes.
+
 ---
 
-Next up: phase 0 and 1 of the identity rebuild (park the old VMs, build dc01 on Samba AD). See the [roadmap](06-roadmap.md).
+Next up: phase 0 and 1 of the identity rebuild (park the old VMs, build dc01 on Samba AD), and syslog and NTP from SW01 and RTR01 into the lab. See the [roadmap](06-roadmap.md).
