@@ -17,6 +17,12 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 - Move VLAN 99 (QUARANTINE) to the firewall with deny-all, and prove dynamic VLAN assignment.
 - Later: zone-based firewall or VPN on RTR01 (securityk9 is enabled).
 
+## After the build
+
+1. Golden baseline: snapshot every VM, save known-good configs for SW01 and RTR01, and write one page of what healthy looks like.
+2. Network monitoring and port mapping appliance, MON01 ([goal and outline](08-network-monitoring.md)). The plan gets written when I get there.
+3. Break/fix tickets: something gets broken on purpose, the ticket only gives the symptom, and I work it from scope, bottom-up checks and splitting the path to the fix, then write it up. The weekly ticket task comes back on here.
+
 ## Network access control
 
 - 802.1X on the Zyxel with EAP-TLS and machine certs, NPS as the RADIUS server, dynamic VLAN assignment from RADIUS.
