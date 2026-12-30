@@ -177,6 +177,25 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - Phase 4: rad01 (VM 126 on pve-edge, 10.10.20.30) runs FreeRADIUS with EAP-TLS only, TLS 1.2, a CA bundle of root plus intermediate, and `check_cert_cn = %{User-Name}` so a machine can only log in with its own cert. Successful logins get VLAN 30. SW01 is the RADIUS client (`aaa new-model` with local login kept, dot1x on Gi0/5, source interface Vlan10). CLIENT01 got a new cert from ca01, and port 5 now shows Authz Success with VLAN 30 from the server.
 - Two snags on the way ([issue #57](05-issues.md)). CLIENT01's netplan file still had the NPS-era supplicant settings (`host/client01...` and the old cert), so it kept offering the wrong identity. And rad01 dropped every request with "invalid Message-Authenticator": the shared secret differed between the switch and clients.conf. A fresh hex secret, pasted into both rather than typed, fixed it.
 
+
+## Day 13 (Dec 29) — SSH, Wazuh agents, backups, NTP and syslog
+
+- SSH to SW01 and RTR01 from PuTTY with saved sessions. ca01, rad01 and CLIENT01 go through PuTTY's "SSH to proxy" setting, using dc01 on 192.168.86.14:2220 as the jump.
+- Wazuh agents on dc01 (005), ca01 (006) and rad01 (007), pinned with apt-mark hold. Removed the old Windows agents 001, 002 and 004. New log sources: Samba's log.samba (with `auth_audit:3`), FreeRADIUS radius.log (`auth = yes`) and step-ca from journald. New rules 100400 to 100402 for FreeRADIUS logins and 100411/100412 for Samba auth failures, and all of them fired in a test.
+- Backups:
+  - dc01 runs `samba-tool domain backup offline` nightly, gpg-encrypted, with 14 days kept. ca01 tars /etc/step-ca weekly, also encrypted, with 30 days kept. Both ran by hand. The VMs run on UTC, so dc01's "02:30" is 9:30 PM Eastern.
+  - The 500GB USB is now ext4 on pve-client at /mnt/usb-backup, with a folder per host. pve-edge and pve-sec reach it over NFS. Weekly vzdump jobs on all three hosts on Sunday at 3:00, 3:30 and 4:00 AM with 2 copies kept, skipping the parked Windows VMs.
+  - SW01 and RTR01 configs are pulled nightly at 1:15 AM from pve-client by a `cfgbackup` user over SSH, encrypted and kept for 30 days. SW01's first file was empty: with `aaa new-model`, IOS ignores `privilege 15` on a local user until `aaa authorization exec default local` is set. SW01 needs legacy SSH key exchange and ciphers from the client side.
+  - The backup passphrases are saved off the boxes.
+  - Restore test: restored a rad01 backup as VM 926 with its NIC link down. It booted with the right hostname, but FreeRADIUS wasn't running in the copy. The live rad01 shows the service active and enabled, so the likely reason is the unplugged network, but that's not proven. Destroyed it afterwards.
+- The "2TB" USB is counterfeit. f3probe found 61.75GB of real flash behind a 1.91TB claim (controller ID 048d:1234). Not used for backups ([issue #58](05-issues.md)).
+- The first rad01 vzdump at 7 PM hung for three hours in an NFS write and ignored `kill -9`. A lazy force-unmount freed it, and the reruns took 3 minutes each. Cause not found ([issue #59](05-issues.md)).
+- NTP: RTR01 syncs to Cloudflare (162.159.200.123 and .1) at stratum 4, with NTP-PEERS and NTP-CLIENTS ACLs and two WAN-IN lines for the replies. SW01 syncs from RTR01 at stratum 5. Both on EST/EDT. SW01 had been running on March 1, 1993.
+- Syslog: SW01 and RTR01 log to Wazuh at informational, with `login on-success/on-failure log` and `archive log config` for config changes. This needed a FW02 WAN rule (CISCO-syslog-to-SEC01 with alias CISCO_MGMT, and the alias only loaded after Apply) and the two IPs in Wazuh's `allowed-ips`. Wazuh's built-in Cisco IOS rules decode them: "Router configuration changed" and "Successful login to the router" both fire. The syslog `<remote>` block existed only in the container's ossec.conf, not in the host copy, so I added it to both.
+- LACP between RTR01 and SW01 is on hold: RTR01's Gi0/0/2 only takes an SFP, and the slot is empty. The change got applied anyway with one link. VLAN 100 passed but VLAN 10 didn't, and I rolled back ([issue #60](05-issues.md)).
+- Out-of-band management: RTR01's GE 0 port (Mgmt-intf VRF) at 192.168.86.15, cabled to SW01 Gi0/23 on VLAN 86, with `vrf-also` on the vty ACL. SSH works through it even if routing or the trunk breaks.
+- pve-edge's USB network adapter reset at 10:30 PM and came back outside vmbr0, which took dc01 and rad01 offline until 11:59. Added a one-minute watchdog that runs `ifreload -a` if nic0 leaves vmbr0, plus a udev rule to keep the Realtek adapter from autosuspending ([issue #61](05-issues.md)).
+
 ---
 
-Next up: LDAP group check against dc01 (NAC-Wired-Computers) and CRL checking on rad01, a revoked-cert test on port 5, then syslog and NTP from SW01 and RTR01. See the [roadmap](06-roadmap.md).
+Next up: put a copper SFP in RTR01 and redo LACP in stages, then the LDAP group and CRL checks on rad01 and a revoked-cert test on port 5. See the [roadmap](06-roadmap.md).

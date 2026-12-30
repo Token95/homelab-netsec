@@ -105,7 +105,7 @@ The sconfig domain join failed with "user name or password is incorrect" when I 
 
 CA01's event log timestamps were three hours behind real time. The VM had come up on the default timezone, not mine, so its events would have looked skewed against every other host in the SIEM. The UTC clock was correct (Kerberos and the domain join worked), it was only the display timezone. `Set-TimeZone -Id "Eastern Standard Time"` fixed it. Worth checking on every new VM, because skewed timestamps make correlation in the SIEM a nightmare.
 
-### #24 — 2TB USB drive not detected (open)
+### #24 — 2TB USB drive not detected (closed Dec 29, see #58)
 
 Added a 2TB and a 500GB USB drive to the stack. The 500GB shows up fine; the 2TB doesn't appear at all. Nothing in `lsblk` is the right size and the kernel doesn't log it on plug-in. Most likely a power problem, since a 2TB USB disk often needs more than a laptop port delivers and wants its own power adapter or a powered hub. Parked for now, since it's not blocking anything. Both USB drives turned out to be spinning disks, so the plan is backups and cold log archive on them, not the live Wazuh index, which belongs on faster storage.
 
@@ -271,3 +271,24 @@ Two other things from the same night. A ping sourced from an inside interface (`
 ### #57 — 802.1X on the new FreeRADIUS failed twice before it worked (Dec 29)
 
 First, SW01 showed User-Name `host/client01.ad.homelab.internal` and Authz Failed. That's the NPS-era identity: CLIENT01's supplicant is run by netplan (`/etc/netplan/60-8021x.yaml`, service `netplan-wpa-<interface>`), not by the `wpa_supplicant-wired@` unit I added, and it still pointed at the old cert. Updating the identity and cert paths in the netplan file fixed that side. Second, `freeradius -X` showed "invalid Message-Authenticator! (Shared secret is incorrect.)" for every request. The request was arriving from the right address and matching the right client, so only the secret could be wrong. Generated a hex secret with `openssl rand -hex 16` and pasted it into both clients.conf and the switch; FreeRADIUS only reads clients.conf at start, so the debug had to be restarted too. Run `freeradius -X` for the first test of anything: it names the exact failure.
+
+### #58 — The "2TB" USB drive is counterfeit (Dec 29)
+
+The drive showed up on pve-edge as `sda 1.9T usb` with the model string "ProductCode", which is a placeholder that cheap fakes often carry. `f3probe --destructive --time-ops /dev/sda` reported "a counterfeit of type limbo": 61.75GB usable out of 1.91TB announced, with a USB ID of 048d:1234. A drive like that accepts writes past its real size and loses them without an error, so backups would look fine until a restore. Ran `f3fix --last-sec=129507839` so the partition matches the real size, then unplugged it. It isn't used for backups. A second backup copy needs a real external disk from a known brand. Test any new drive with f3probe before trusting it.
+
+### #59 — vzdump stuck for three hours in an NFS write (Dec 29, open)
+
+The first test backup of rad01 to the NFS share started at 7 PM and stopped growing within a minute. A Ctrl+C left the task running, holding the global vzdump lock and `lock: backup` on VM 126, so later backups just waited. The kernel log showed the task and its zstd child blocked in `nfs_wb_all` and `nfs4_file_flush`, and `ps` showed state D, so `kill` and `kill -9` did nothing. `umount -f -l /mnt/pve/usb-backup` failed the hung write, and the process exited. Then `qm unlock 126`. Proxmox remounted the share by itself, and the next two backups each finished in about 3 minutes. The guest agent showed rad01's filesystem thawed throughout.
+
+Cause unknown. The stall began around 7:01 PM. The fake drive was plugged into pve-edge at 7:04, after it. There were no "server not responding" messages, no errors on pve-client's 500GB disk, and no network adapter events on pve-edge in that window. The NFS mount is `hard`, so any stall turns into an unkillable process. Watch the Sunday jobs. If it happens again, check the pve-client side first (`journalctl -k`, nfsd, `ip -s link`).
+
+### #60 — LACP to RTR01: VLAN 10 stopped passing (Dec 29)
+
+The plan was Port-channel1 from RTR01 Gi0/0/1 + Gi0/0/2 to SW01 Gi0/6 + Gi0/22, with the .10, .99 and .100 subinterfaces moved onto Po1. Gi0/0/2 on the ISR4331 is SFP only and has no module yet, but the change was applied anyway. Po1 came up on one link with Gi0/6 bundled, and VLAN 100 worked: RTR01 still reached FW02. VLAN 10 didn't. SW01's MAC table only learned RTR01 on VLAN 100, and RTR01 never answered ARP on VLAN 10. SW01's management address is on VLAN 10, so it lost RADIUS, NTP and syslog until I rolled back. Gi0/10 had also joined the bundle from an earlier version of the commands.
+
+My best guess is that IOS XE on the ISR4000 pins each Port-channel subinterface to one member link, and VLAN 10 landed on the dead Gi0/0/2. I didn't capture `show etherchannel load-balancing` to confirm it. Rolled back to the Gi0/0/1 subinterfaces and a plain trunk on Gi0/6. Gi0/10 and Gi0/22 are shut in VLAN 999. Next try: SFP in first, both links up, check the load-balancing mapping before moving VLAN 10, and don't save until VLAN 10 pings. Also, hold back the full change until the hardware check passes, so nothing gets applied early.
+
+### #61 — pve-edge's USB NIC dropped out of vmbr0 (Dec 29)
+
+SSH to dc01 on port 2220 timed out. pve-edge's console showed vmbr0 up but its USB adapter (r8152, nic0) wasn't in the bridge. dmesg: at 10:30 PM vmbr0 port nic0 went disabled, another USB device (usb 3-5) disconnected at the same moment, and the adapter reset and came back as eth0, renamed nic0, outside the bridge. dc01 and rad01 were cut off from 10:30 PM until I reseated the adapter at 11:56 and ran `ifreload -a`, which put nic0 back in vmbr0 at 11:59. My guess is that unplugging the fake drive (#58) jolted the adapter, but that's not proven. Fixes: a cron watchdog (/etc/cron.d/nic-watchdog) that runs `ifreload -a` within a minute if nic0 isn't in vmbr0, and a udev rule that keeps Realtek (0bda) USB devices from autosuspending. A `modprobe.d` usbcore option does nothing, because usbcore is built into the Proxmox kernel. Long term, these laptops need a better NIC or a powered USB hub.
+

@@ -4,21 +4,18 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 
 ## Next session
 
-- In order: SSH from PuTTY to SW01 and RTR01 (retire console for day-to-day work), Wazuh agents on dc01, ca01 and rad01 (and remove old agents 001, 002, 004), then backups (phase 8 of the rebuild plan).
-- SW01 and RTR01: syslog to Wazuh, NTP (dc01 once built), save sanitized configs, delete the VyOS VM and retire the Zyxel after a week. Later: zone-based firewall or VPN on RTR01 (securityk9 is enabled).
-- Identity rebuild on Samba AD, FreeRADIUS and step-ca ([plan](07-linux-identity-rebuild.md), [issue #55](05-issues.md)). Phases 0 to 3 are done and 802.1X works on rad01. Next: the LDAP group and CRL checks on rad01, then join and monitor, dc02 and rad02, backups and failover tests. This comes before everything else below.
-- Firewall alert cleanup ([issue #50](05-issues.md)): remove rule 100302 (87702 covers it), a saved Discover view for FW02 blocks, and tune noisy blocks.
-- Build a small VM on VLAN 50 and prove RED isolation: internet works, lab and home network are blocked and alert.
-- Review the critical and high Wazuh alerts from Dec 27.
-- After a few days with no breakage, delete the disabled temp rules.
-- DHCP reservation for the management PC at 192.168.86.250 ([issue #44](05-issues.md)).
+- Copper SFP (Cisco-coded GLC-T or compatible) in RTR01 Gi0/0/2, then LACP to SW01 Gi0/6 + Gi0/22 in stages ([issue #60](05-issues.md)).
+- Identity rebuild ([plan](07-linux-identity-rebuild.md)): LDAP group check (create NAC-Wired-Computers on dc01), CRL checking on rad01, a revoked-cert test on port 5. Then join and monitor, dc02 and rad02, and failover tests.
+- Backups: watch the first Sunday vzdump jobs (3:00 to 4:00 AM) for another NFS hang ([issue #59](05-issues.md)). Copy the dc01 and ca01 backups off the VMs. Get a real second backup disk ([issue #58](05-issues.md)). Redo the restore test on an isolated VLAN so services can start.
+- pve-edge's USB NIC: check the watchdog log (`journalctl -t nic-watchdog`) and plan a better adapter or a powered hub ([issue #61](05-issues.md)).
+- Delete the VyOS VM, the old Windows VMs and their snapshots once the new stack has run a week.
+- Firewall alert cleanup ([issue #50](05-issues.md)): remove rule 100302, add a saved Discover view for FW02 blocks, tune noisy blocks.
+- Build a small VM on VLAN 50 and prove RED isolation.
+- Change the Wazuh API (wazuh-wui) and kibanaserver passwords from the shipped defaults.
+- DHCP reservation for the management PC at 192.168.86.250 ([issue #44](05-issues.md)). Its wired link dropped once tonight, and on Wi-Fi it gets a different address that the ACLs block.
 - Reboot FW02 once and confirm WAN keeps 10.10.100.2 ([issue #47](05-issues.md)).
 - Move VLAN 99 (QUARANTINE) to the firewall with deny-all, and prove dynamic VLAN assignment.
-- Wazuh rule work: auth groups on 100200/100201, a frequency rule for repeated denials, NPS Event 18 ([issues #36](05-issues.md), [#39](05-issues.md)).
-- SIEM health check for indexing stalls ([issue #37](05-issues.md)).
-- Change the Wazuh API (wazuh-wui) and kibanaserver passwords from the shipped defaults.
-- Zyxel firmware: only V3.80(ABK.x) builds fit this switch. Back up the config first, and give it its own session.
-- Get the 2TB USB detected ([issue #24](05-issues.md)) and set the 500GB USB as a vzdump backup target (phase 8 of the [rebuild plan](07-linux-identity-rebuild.md)).
+- Later: zone-based firewall or VPN on RTR01 (securityk9 is enabled).
 
 ## Network access control
 
