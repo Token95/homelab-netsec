@@ -208,6 +208,15 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
   5. Failover: pulled the fiber, then the copper, each during a 3000-ping run from SW01 to RTR01. Zero lost.
 - Saved on both. The trunk is now Po2 = Gi0/0/1 + Gi0/0/2 on RTR01 and Gi0/6 + Gi0/25 on SW01. Gi0/22 and Gi0/10 stay shut in VLAN 999.
 
+
+## Day 14, continued — CRL checking on rad01 and a revoked-cert test
+
+- rad01 now pulls ca01's CRL every hour (/usr/local/sbin/update-crl.sh from cron). The script checks the CRL's signature against the CA bundle, builds ca-crl.pem (root, intermediate and CRL in one file), and restarts FreeRADIUS only when the CRL changed. That matters because the CRL is only good for 7 days, and with checking on, an expired CRL locks everyone out.
+- The first try with `check_crl = yes` rejected CLIENT01 with "OpenSSL says error 44: different CRL scope". step-ca puts an Issuing Distribution Point in its CRL (by default `https://ca01.ad.homelab.internal/1.0/crl`), and CLIENT01's cert had no CRL Distribution Point, so OpenSSL treated the CRL as not covering it ([issue #62](05-issues.md)). Rolled back, then fixed it on ca01: set `crl.idpURL` to `https://ca01.ad.homelab.internal:8443/1.0/crl`, and gave the admin provisioner a template (/etc/step-ca/templates/x509/leaf-crl.tpl) that puts the same URL in every new cert.
+- Issued CLIENT01 a new cert (with the URL, 90 days) and a test cert, swapped the new one in behind the same file names netplan uses, and revoked the old cert as superseded, which also made ca01 rebuild its CRL with the new URL. With `check_crl = yes` back on, CLIENT01 logs in.
+- Revoked-cert test: switched CLIENT01 to the test cert, revoked it on ca01 as key compromise, pulled the CRL on rad01, and re-authenticated port 5. rad01 refused it with "OpenSSL says error 23: certificate revoked". Switched back to the good cert, Login OK, and shredded the test key.
+- `step ca certificate` and `step ca token` read the provisioner password from /etc/step-ca/password.txt (`--provisioner-password-file`), which is the same password step-ca uses at startup. Revoking goes through a revoke token: `step ca token <serial> --revoke`, then `step ca revoke <serial> --token`.
+
 ---
 
-Next up: the LDAP group and CRL checks on rad01 and a revoked-cert test on port 5, then the domain joins. See the [roadmap](06-roadmap.md).
+Next up: join SEC01 and CLIENT01 to the new domain, then the NAC-Wired-Computers group check on rad01. See the [roadmap](06-roadmap.md).

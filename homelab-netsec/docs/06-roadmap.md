@@ -4,7 +4,7 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 
 ## Next session
 
-- Identity rebuild ([plan](07-linux-identity-rebuild.md)): LDAP group check (create NAC-Wired-Computers on dc01), CRL checking on rad01, a revoked-cert test on port 5. Then join and monitor, dc02 and rad02, and failover tests.
+- Identity rebuild ([plan](07-linux-identity-rebuild.md)): join SEC01 and CLIENT01 to the new domain, then the LDAP group check (create NAC-Wired-Computers on dc01). Then dc02 and rad02, and failover tests. CRL checking and the revoked-cert test are done.
 - Backups: watch the first Sunday vzdump jobs (3:00 to 4:00 AM) for another NFS hang ([issue #59](05-issues.md)). Copy the dc01 and ca01 backups off the VMs. Get a real second backup disk ([issue #58](05-issues.md)). Redo the restore test on an isolated VLAN so services can start.
 - pve-edge's USB NIC: check the watchdog log (`journalctl -t nic-watchdog`) and plan a better adapter or a powered hub ([issue #61](05-issues.md)).
 - Delete the VyOS VM, the old Windows VMs and their snapshots once the new stack has run a week.
