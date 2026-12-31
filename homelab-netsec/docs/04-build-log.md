@@ -254,6 +254,9 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - Copied dc01's idmap.ldb to dc02 (`tdbbackup` on dc01, swapped in on dc02 with Samba stopped, original kept as idmap.ldb.orig), then `net cache flush` and `samba-tool ntacl sysvolreset`. BUILTIN\Administrators now maps to the same gid on both DCs, so sysvol file permissions survive the copy. Replication still ALL GOOD.
 - sysvol sync: dc02 pulls dc01's sysvol every 5 minutes with rsync (/etc/cron.d/sysvol-sync), keeping ACLs and xattrs. It uses a root SSH key that dc01 only accepts from 10.10.20.11 and only for read-only rsync of /var/lib/samba/sysvol (`command="/usr/bin/rrsync -ro ..."`, `from=`, `restrict`). Dry run first, then the real run brought over both default GPOs. Trying to get a shell with the key gets "rrsync error: SSH_ORIGINAL_COMMAND does not run rsync". A failed sync logs to syslog as sysvol-sync. GPOs only get edited on dc01.
 
+- Rebooted rad01 onto the new kernel in the midnight quiet window, after a Proxmox snapshot (pre-kernel-155 on VM 126, to delete after a day). FreeRADIUS came back on its own and CLIENT01 got Login OK.
+- CLIENT01's "audit: backlog limit exceeded": auditd wasn't installed, so nothing drained the kernel's 64-slot audit queue. The events were AppArmor bursts. Most were profile_replace from package installs reloading profiles (tonight's sssd and adcli), plus ALLOWED lines from sssd's complain-mode profile. Installed auditd, set `-b 8192` in /etc/audit/rules.d/00-backlog.rules, and added /var/log/audit/audit.log to the Wazuh agent with its own `<ossec_config>` block. Backlog sits at 0 now. dc01, dc02, ca01 and rad01 don't run auditd either, so it goes in the baseline for every new VM.
+
 ---
 
-Next up: finish phase 6 with Kea hot standby, then phase 7 (rad02). Small stuff: CLIENT01 audit backlog, rad01 reboot, old Wazuh agents, a step-ca cert for dc01 LDAPS. See the [roadmap](06-roadmap.md).
+Next up: finish phase 6 with Kea hot standby, then phase 7 (rad02). Small stuff: auditd on the servers, delete the rad01 snapshot, old Wazuh agents, a step-ca cert for dc01 LDAPS. See the [roadmap](06-roadmap.md).

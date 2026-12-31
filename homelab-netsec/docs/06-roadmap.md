@@ -4,7 +4,7 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 
 ## Next session
 
-- Identity rebuild ([plan](07-linux-identity-rebuild.md)): phase 6 (dc02), then add it to rad01's ldap module. Small stuff: CLIENT01 audit backlog, rad01 reboot onto the new kernel, remove old Wazuh agents 001/002/004, step-ca cert for dc01 LDAPS. Then dc02 and rad02, and failover tests. CRL checking and the revoked-cert test are done.
+- Identity rebuild ([plan](07-linux-identity-rebuild.md)): phase 6 (dc02), then add it to rad01's ldap module. Phase 6 is down to Kea hot standby. Small stuff: auditd on the servers, delete rad01 snapshot pre-kernel-155, remove old Wazuh agents 001/002/004, step-ca certs for dc01 and dc02 LDAPS. Then dc02 and rad02, and failover tests. CRL checking and the revoked-cert test are done.
 - Backups: watch the first Sunday vzdump jobs (3:00 to 4:00 AM) for another NFS hang ([issue #59](05-issues.md)). Copy the dc01 and ca01 backups off the VMs. Get a real second backup disk ([issue #58](05-issues.md)). Redo the restore test on an isolated VLAN so services can start.
 - pve-edge's USB NIC: check the watchdog log (`journalctl -t nic-watchdog`) and plan a better adapter or a powered hub ([issue #61](05-issues.md)).
 - Delete the VyOS VM, the old Windows VMs and their snapshots once the new stack has run a week.

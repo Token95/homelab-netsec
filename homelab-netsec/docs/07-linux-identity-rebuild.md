@@ -90,7 +90,7 @@ A second firewall is the next step after this if I want to survive a whole host 
 
 - SSH keys only, unattended security updates, QEMU guest agent, timezone America/New_York.
 - Static IP. DNS points at dc01, then dc02 once it exists. No public resolvers on servers ([issue #52](05-issues.md)).
-- Wazuh agent pinned to 4.14.9.
+- Wazuh agent pinned to 4.14.9, and auditd with `-b 8192`, with audit.log fed to the agent.
 - Configs go in this repo with secrets removed. dc01 and rad01 get built by hand first. Then I turn those steps into Ansible and use it for dc02 and rad02, so the second pair also proves the notes are right.
 
 ## Phases
