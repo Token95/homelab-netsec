@@ -39,13 +39,13 @@ Decided Dec 27, revised Dec 28 with the second servers, backups, failover tests,
 | 1. dc01 | Done. Samba AD, SRV records, Kerberos and dbcheck all pass |
 | 2. DHCP | Done. Kea gave CLIENT01 10.10.30.100 through FW02's relay |
 | 3. ca01 | Done. step-ca issues 90-day certs, revoke shows in the CRL |
-| 4. rad01 | 802.1X works on port 5 with VLAN 30. CRL checking on, and a revoked cert is refused (Dec 30). Still to do: LDAP group check, after CLIENT01 joins the domain |
+| 4. rad01 | Done (Dec 30). EAP-TLS on port 5 with VLAN 30, CRL checking (a revoked cert is refused), and the NAC-Wired-Computers group check over LDAPS (a machine outside the group is rejected) |
 | 5. Join | CLIENT01 and SEC01 joined to the new domain (Dec 30). Wazuh agents on dc01, ca01 and rad01. Still to do: remove old agents 001, 002 and 004 |
 | 6 to 7 | Not started |
 | 8. Backups | Mostly done. Nightly Samba and weekly step-ca backups, weekly vzdump of every host to the 500GB USB, nightly Cisco configs. Restore boots, with the service start unverified offline. Still to do: copies off the VMs, a real second disk (#58), watch for the NFS hang (#59) |
 | 9 to 10 | Not started |
 
-Details are in the [build log](04-build-log.md) and issues #55 to #64.
+Details are in the [build log](04-build-log.md) and issues #55 to #66.
 
 ## What replaces what
 

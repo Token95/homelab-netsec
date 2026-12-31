@@ -229,6 +229,17 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - Turned off CLIENTS-temp-allow. Live View right away showed CLIENT01's NTP to public servers blocked, the same as ca01. Fixed both the enterprise way: dc01's chrony now serves the lab (`allow 10.10.0.0/16`), 123 is in FW02's AD_UDP alias, and CLIENT01 and ca01 use systemd-timesyncd pointed at 10.10.20.10 with no fallback. ca01 had drifted 2.4 seconds. CLIENT01 is now within 5 ms. CLIENT01 had synced over IPv6 before the outage, which is worth knowing because IPv6 can get around IPv4-only rules. It has no global IPv6 address or route now.
 - To look at tomorrow: CLIENT01's console shows "audit: backlog limit exceeded", so the kernel audit queue is dropping events.
 
+
+## Day 14, near midnight — 802.1X group check on rad01
+
+- rad01 now checks group membership after EAP-TLS passes. The cert proves which machine it is, and the group in AD decides whether it gets on the network. Pulling a machine out of NAC-Wired-Computers locks it out without revoking anything.
+- On dc01: a service account, svc-radius, with a random 32-character password that never showed on screen. It went to rad01 by scp and lives in /etc/freeradius/3.0/ldap-secret.conf (root:freerad 640), pulled into the module with `$INCLUDE`. rad01 trusts Samba's self-signed LDAPS cert (/etc/freeradius/3.0/certs/samba-ca.pem). Swapping that for a step-ca cert is on the list.
+- The first manual ldapsearch from rad01 found nothing. CLIENT01's dNSHostName was the short name `client01`, because its `hostname -f` returned the short name when it joined ([issue #65](05-issues.md)). Fixed /etc/hosts on CLIENT01, then `adcli update --host-fqdn=client01.ad.homelab.internal`, which also added the full-name SPNs. After that the search returned CLIENT01 with memberOf NAC-Wired-Computers.
+- FreeRADIUS: a trimmed mods-available/ldap (ldaps to dc01, chase_referrals off), policy.d/nac_group, and `nac_group_check` at the top of post-auth in the default site. The policy runs one LDAP query for a computer with that dNSHostName and memberOf NAC-Wired-Computers. If nothing comes back, it rejects.
+- It took a few tries ([issue #66](05-issues.md)). The first edits ran in my home folder because I can't `cd` into /etc/freeradius/3.0. Then a rollback line got pasted along with the test and removed mods-enabled/ldap, so the next config check failed with "Unknown attribute 'LDAP-Group'", and `sed -i` replaced the sites-enabled/default symlink with a plain file. Put the link and the module back, and `freeradius -XC` passed.
+- Tests: with CLIENT01 removed from the group, rad01 logged "Rejected in post-auth" and Login incorrect, with a valid cert. Added back, Login OK.
+- Found along the way: rad01 runs kernel 6.8.0-71 with 6.8.0-155 installed, so it needs a reboot in a quiet window. With only dc01 behind it, the group check fails closed: if dc01 is down, nobody gets on port 5. dc02 goes in the ldap module as a second server when it exists.
+
 ---
 
-Next up: the NAC-Wired-Computers group check on rad01, then the audit backlog on CLIENT01. See the [roadmap](06-roadmap.md).
+Next up: phase 6 (dc02), and the small stuff: CLIENT01 audit backlog, rad01 reboot, old Wazuh agents, a step-ca cert for dc01 LDAPS. See the [roadmap](06-roadmap.md).
