@@ -240,6 +240,15 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - Tests: with CLIENT01 removed from the group, rad01 logged "Rejected in post-auth" and Login incorrect, with a valid cert. Added back, Login OK.
 - Found along the way: rad01 runs kernel 6.8.0-71 with 6.8.0-155 installed, so it needs a reboot in a quiet window. With only dc01 behind it, the group check fails closed: if dc01 is down, nobody gets on port 5. dc02 goes in the ldap module as a second server when it exists.
 
+
+## Day 15, just after midnight — dc02 joined
+
+- dc02 is VM 132 on pve-client (2 cores, 2 GB, 20 GB disk, VLAN 20, start on boot), Ubuntu 24.04.3, 10.10.20.11. pve-client had 7.3 GB free before it went in.
+- Baseline before the join: timezone, the installer's `127.0.1.1` line replaced with `10.10.20.11 dc02.ad.homelab.internal dc02` so `hostname -f` is the full name (dc01 fix 3 and #65), chrony synced to dc01, packages installed with `DEBIAN_FRONTEND=noninteractive` so krb5-user doesn't stop to ask.
+- Cleared the way for a DC join: disabled smbd, nmbd and winbind, moved the default smb.conf and krb5.conf aside, and turned off systemd-resolved's stub listener so Samba can have port 53.
+- `samba-tool domain join ad.homelab.internal DC` with rfc2307 idmap and the same DNS forwarders as dc01. It registered its own A record on dc01 during the join. The first `drs showrepl` right after starting samba-ad-dc got connection refused because LDAP wasn't up yet. Twenty seconds later it said ALL GOOD, and dc02's own DNS listed both DCs in the _ldap SRV record. Test users made on each DC showed up on the other and deleted cleanly.
+- The #54 trap, on schedule: dc02 couldn't resolve internet names, and Live View showed its queries to 1.1.1.1 and 9.9.9.9 hitting default deny. Added 10.10.20.11 to the DC01 alias. The first rule I changed was the wrong one. DC01-dns-out is lab-to-lab, and the internet rule is DC01-dns, which still had 10.10.20.10/32 as its source. Switched that to the alias, and dc02 resolves. DC01-ntp-out already used the alias.
+
 ---
 
-Next up: phase 6 (dc02), and the small stuff: CLIENT01 audit backlog, rad01 reboot, old Wazuh agents, a step-ca cert for dc01 LDAPS. See the [roadmap](06-roadmap.md).
+Next up: finish phase 6 (sysvol and idmap copy, Kea hot standby, dc02 as rad01's second LDAP server, Wazuh agent on dc02), and the small stuff: CLIENT01 audit backlog, rad01 reboot, old Wazuh agents, a step-ca cert for dc01 LDAPS. See the [roadmap](06-roadmap.md).
