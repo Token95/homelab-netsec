@@ -226,7 +226,9 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - On dc01: created the domain user dbrown and the group NAC-Wired-Computers, with CLIENT01$ in it.
 - SEC01: DNS worked but 88, 389, 445 and 464 to dc01 were blocked. FW02's Live View filtered on 10.10.40.10 showed default deny on the SECURITY interface. Added one TCP/UDP rule from the SEC01 alias to DC01 on a new AD_JOIN port alias. The join still failed with "Cannot join this realm" and no password prompt, because 389 was missing from the alias ([issue #64](05-issues.md)). Fixed the alias, joined, and dbrown@ad.homelab.internal resolves.
 - Two things found along the way. First, CLIENTS-temp-allow on FW02 passes the CLIENTS network to anything, so every CLIENTS rule above it does nothing yet. It gets turned off once the AD rules are tested on their own. Second, Live View showed ca01 (10.10.20.20) blocked trying to reach public NTP servers, so the CA's clock may not be syncing. It needs an internal time source.
+- Turned off CLIENTS-temp-allow. Live View right away showed CLIENT01's NTP to public servers blocked, the same as ca01. Fixed both the enterprise way: dc01's chrony now serves the lab (`allow 10.10.0.0/16`), 123 is in FW02's AD_UDP alias, and CLIENT01 and ca01 use systemd-timesyncd pointed at 10.10.20.10 with no fallback. ca01 had drifted 2.4 seconds. CLIENT01 is now within 5 ms. CLIENT01 had synced over IPv6 before the outage, which is worth knowing because IPv6 can get around IPv4-only rules. It has no global IPv6 address or route now.
+- To look at tomorrow: CLIENT01's console shows "audit: backlog limit exceeded", so the kernel audit queue is dropping events.
 
 ---
 
-Next up: the NAC-Wired-Computers group check on rad01, then turn off CLIENTS-temp-allow, and fix ca01's NTP. See the [roadmap](06-roadmap.md).
+Next up: the NAC-Wired-Computers group check on rad01, then the audit backlog on CLIENT01. See the [roadmap](06-roadmap.md).
