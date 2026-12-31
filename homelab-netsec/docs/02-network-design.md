@@ -4,6 +4,8 @@
 
 The firewall is the gateway for every user and server VLAN, so all the inter-VLAN traffic crosses a security policy and lands in the logs. Since Day 10, OPNsense (FW02) is the gateway for VLANs 20, 30, 40 and 50, over transit VLAN 100 (VyOS 10.10.100.1, FW02 10.10.100.2). VyOS kept the home-network edge, NAT, VLAN 10 (management) and VLAN 99 (quarantine) until Dec 28, when a Cisco ISR4331 (RTR01) took over the same job with the same addresses. A Catalyst 3560G (SW01) replaced the Zyxel the same day. The Palo Alto ran for one night (Day 9) and was removed on Dec 24.
 
+Since Dec 30, RTR01 reaches SW01 over an LACP bundle, Po2: RTR01 Gi0/0/1 (copper) and Gi0/0/2 (SX fiber) to SW01 Gi0/6 and Gi0/25. The .10, .99 and .100 subinterfaces sit on Po2. Either link can drop without losing traffic. RTR01's management port (GE 0, Mgmt-intf VRF, 192.168.86.15) goes to SW01 Gi0/23 for out-of-band SSH.
+
 | VLAN | Name | Subnet | Gateway | What lives there |
 | --- | --- | --- | --- | --- |
 | 10 | MGMT | 10.10.10.0/24 | 10.10.10.1 | Hypervisor mgmt, switch, firewall mgmt |

@@ -196,6 +196,18 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - Out-of-band management: RTR01's GE 0 port (Mgmt-intf VRF) at 192.168.86.15, cabled to SW01 Gi0/23 on VLAN 86, with `vrf-also` on the vty ACL. SSH works through it even if routing or the trunk breaks.
 - pve-edge's USB network adapter reset at 10:30 PM and came back outside vmbr0, which took dc01 and rad01 offline until 11:59. Added a one-minute watchdog that runs `ifreload -a` if nic0 leaves vmbr0, plus a udev rule to keep the Realtek adapter from autosuspending ([issue #61](05-issues.md)).
 
+
+## Day 14 (Dec 30) — LACP between RTR01 and SW01, done in stages
+
+- Got SX fiber SFPs. RTR01 Gi0/0/2 (SFP only) to SW01 Gi0/25, over multimode LC-LC. SW01 also has a CWDM-SFP-1610 in Gi0/26, which is a long-haul single-mode optic. It can't talk to an SX, and two of them on a short patch would need an attenuator, so it stays shut.
+- Did it in stages this time, checking each one before moving on:
+  1. Hardware: both ends show 1000BASE-SX, and the link came up at 1 Gbps on its own, with no trunk or channel config yet.
+  2. Test bundle: Po2 on the fiber link only, carrying a throwaway VLAN 98 with 10.10.98.1 and .2. LACP bundled and the ping worked, so a tagged subinterface on a Port-channel works on this router. `show etherchannel load-balancing` on RTR01 says flow-based, which rules out my per-VLAN pinning guess from [issue #60](05-issues.md).
+  3. Moved VLANs 10, 99 and 100 off the Gi0/0/1 subinterfaces onto Po2.10/.99/.100, still on the fiber alone. SW01 reached 10.10.10.1 and RTR01 reached FW02 and 10.10.10.2. Set `port-channel load-balance src-dst-ip` on SW01 (the default was src-mac).
+  4. Added the copper link (RTR01 Gi0/0/1, SW01 Gi0/6) to Po2. SW01 showed Gi0/25 as (H) hot-standby for a moment, then both links went to bundled with LACP state 0x3D on both ends.
+  5. Failover: pulled the fiber, then the copper, each during a 3000-ping run from SW01 to RTR01. Zero lost.
+- Saved on both. The trunk is now Po2 = Gi0/0/1 + Gi0/0/2 on RTR01 and Gi0/6 + Gi0/25 on SW01. Gi0/22 and Gi0/10 stay shut in VLAN 999.
+
 ---
 
-Next up: put a copper SFP in RTR01 and redo LACP in stages, then the LDAP group and CRL checks on rad01 and a revoked-cert test on port 5. See the [roadmap](06-roadmap.md).
+Next up: the LDAP group and CRL checks on rad01 and a revoked-cert test on port 5, then the domain joins. See the [roadmap](06-roadmap.md).

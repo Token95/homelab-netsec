@@ -4,7 +4,6 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 
 ## Next session
 
-- Copper SFP (Cisco-coded GLC-T or compatible) in RTR01 Gi0/0/2, then LACP to SW01 Gi0/6 + Gi0/22 in stages ([issue #60](05-issues.md)).
 - Identity rebuild ([plan](07-linux-identity-rebuild.md)): LDAP group check (create NAC-Wired-Computers on dc01), CRL checking on rad01, a revoked-cert test on port 5. Then join and monitor, dc02 and rad02, and failover tests.
 - Backups: watch the first Sunday vzdump jobs (3:00 to 4:00 AM) for another NFS hang ([issue #59](05-issues.md)). Copy the dc01 and ca01 backups off the VMs. Get a real second backup disk ([issue #58](05-issues.md)). Redo the restore test on an isolated VLAN so services can start.
 - pve-edge's USB NIC: check the watchdog log (`journalctl -t nic-watchdog`) and plan a better adapter or a powered hub ([issue #61](05-issues.md)).

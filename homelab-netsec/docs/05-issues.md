@@ -282,7 +282,7 @@ The first test backup of rad01 to the NFS share started at 7 PM and stopped grow
 
 Cause unknown. The stall began around 7:01 PM. The fake drive was plugged into pve-edge at 7:04, after it. There were no "server not responding" messages, no errors on pve-client's 500GB disk, and no network adapter events on pve-edge in that window. The NFS mount is `hard`, so any stall turns into an unkillable process. Watch the Sunday jobs. If it happens again, check the pve-client side first (`journalctl -k`, nfsd, `ip -s link`).
 
-### #60 — LACP to RTR01: VLAN 10 stopped passing (Dec 29)
+### #60 — LACP to RTR01: VLAN 10 stopped passing (Dec 29, resolved Dec 30)
 
 The plan was Port-channel1 from RTR01 Gi0/0/1 + Gi0/0/2 to SW01 Gi0/6 + Gi0/22, with the .10, .99 and .100 subinterfaces moved onto Po1. Gi0/0/2 on the ISR4331 is SFP only and has no module yet, but the change was applied anyway. Po1 came up on one link with Gi0/6 bundled, and VLAN 100 worked: RTR01 still reached FW02. VLAN 10 didn't. SW01's MAC table only learned RTR01 on VLAN 100, and RTR01 never answered ARP on VLAN 10. SW01's management address is on VLAN 10, so it lost RADIUS, NTP and syslog until I rolled back. Gi0/10 had also joined the bundle from an earlier version of the commands.
 
@@ -291,4 +291,6 @@ My best guess is that IOS XE on the ISR4000 pins each Port-channel subinterface 
 ### #61 — pve-edge's USB NIC dropped out of vmbr0 (Dec 29)
 
 SSH to dc01 on port 2220 timed out. pve-edge's console showed vmbr0 up but its USB adapter (r8152, nic0) wasn't in the bridge. dmesg: at 10:30 PM vmbr0 port nic0 went disabled, another USB device (usb 3-5) disconnected at the same moment, and the adapter reset and came back as eth0, renamed nic0, outside the bridge. dc01 and rad01 were cut off from 10:30 PM until I reseated the adapter at 11:56 and ran `ifreload -a`, which put nic0 back in vmbr0 at 11:59. My guess is that unplugging the fake drive (#58) jolted the adapter, but that's not proven. Fixes: a cron watchdog (/etc/cron.d/nic-watchdog) that runs `ifreload -a` within a minute if nic0 isn't in vmbr0, and a udev rule that keeps Realtek (0bda) USB devices from autosuspending. A `modprobe.d` usbcore option does nothing, because usbcore is built into the Proxmox kernel. Long term, these laptops need a better NIC or a powered USB hub.
+
+Dec 30 update for #60: redone in stages with SX fiber in Gi0/0/2 and SW01 Gi0/25. RTR01's load balancing is flow-based, so the per-VLAN pinning guess was wrong. With a live link in the bundle, VLAN 10 passed on the first try, and both links now carry Po2 with zero loss when either one is pulled. The most likely cause on Dec 29 was the bundle running with Gi0/0/2 configured as a member with no module in it, but I never confirmed it. Lesson: bring the link up and test a throwaway VLAN over the bundle before moving production onto it.
 
