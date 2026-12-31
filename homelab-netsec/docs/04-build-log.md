@@ -217,6 +217,16 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - Revoked-cert test: switched CLIENT01 to the test cert, revoked it on ca01 as key compromise, pulled the CRL on rad01, and re-authenticated port 5. rad01 refused it with "OpenSSL says error 23: certificate revoked". Switched back to the good cert, Login OK, and shredded the test key.
 - `step ca certificate` and `step ca token` read the provisioner password from /etc/step-ca/password.txt (`--provisioner-password-file`), which is the same password step-ca uses at startup. Revoking goes through a revoke token: `step ca token <serial> --revoke`, then `step ca revoke <serial> --token`.
 
+
+## Day 14, late — CLIENT01 lockout, then both joins
+
+- After the revoked-cert test, CLIENT01 lost the network. Its old IP was still on the NIC but it got "Destination Host Unreachable" for its own gateway, and after a DHCP retry it had no address at all. SW01 showed Gi0/5 stuck at "Running" and "Unsecure". The supplicant log had the real answer: "BIO routines::system lib" and "Private key passphrase needed", which is OpenSSL failing to open a file. client01.crt and client01-good.crt were both gone. Somewhere in the swaps a file got moved instead of copied ([issue #63](05-issues.md)). The 03:04 Login OK only worked because the supplicant still had the old files loaded. The next `netplan apply` made it read them from disk.
+- Break-glass fix: on SW01, `no authentication port-control auto` and `switchport access vlan 30` on Gi0/5 to open the port, then a fresh cert from ca01 pushed over SSH, installed as real files (with a copy in /etc/ssl/homelab/old), and `authentication port-control auto` back on. Login OK.
+- CLIENT01: `realm leave` (local only, since the old DC is gone), removed the old keytab and the sssd cache, and `realm join` to the new domain. The keytab has CLIENT01$ at KVNO 2, and the domain user dbrown logs in with a home folder made by mkhomedir.
+- On dc01: created the domain user dbrown and the group NAC-Wired-Computers, with CLIENT01$ in it.
+- SEC01: DNS worked but 88, 389, 445 and 464 to dc01 were blocked. FW02's Live View filtered on 10.10.40.10 showed default deny on the SECURITY interface. Added one TCP/UDP rule from the SEC01 alias to DC01 on a new AD_JOIN port alias. The join still failed with "Cannot join this realm" and no password prompt, because 389 was missing from the alias ([issue #64](05-issues.md)). Fixed the alias, joined, and dbrown@ad.homelab.internal resolves.
+- Two things found along the way. First, CLIENTS-temp-allow on FW02 passes the CLIENTS network to anything, so every CLIENTS rule above it does nothing yet. It gets turned off once the AD rules are tested on their own. Second, Live View showed ca01 (10.10.20.20) blocked trying to reach public NTP servers, so the CA's clock may not be syncing. It needs an internal time source.
+
 ---
 
-Next up: join SEC01 and CLIENT01 to the new domain, then the NAC-Wired-Computers group check on rad01. See the [roadmap](06-roadmap.md).
+Next up: the NAC-Wired-Computers group check on rad01, then turn off CLIENTS-temp-allow, and fix ca01's NTP. See the [roadmap](06-roadmap.md).
