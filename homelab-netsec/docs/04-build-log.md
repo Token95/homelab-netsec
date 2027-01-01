@@ -307,6 +307,13 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - Health check after: 802.1X authorized, both RADIUS servers UP, all 7 Wazuh agents Active, `drs showrepl` ALL GOOD, Kea in hot-standby.
 - The fiber half of Po2 was down too. The two SFPs on SW01 had swapped places: Gi0/25 held the CWDM-SFP-1610 long-haul optic (Tx +1.9 dBm into RTR01's SX, and err-disabled for link-flap), and the SX sat in Gi0/26. Swapped them back, and both Gi0/6 and Gi0/25 are bundled again. `show interfaces Gi0/25 transceiver` gave it away: an SX doesn't send at +1.9 dBm. The Type column in `show interfaces status` says which optic is in a port.
 
+
+## Day 15 (Jan 1) — golden baseline
+
+- Snapshot `golden-2027-01-01` on every running VM across the three hosts.
+- The backup disk on pve-client had dropped during the move and its mount pointed at a device that no longer existed ([issue #70](05-issues.md)). Checked it with fsck (clean), remounted, and the NFS shares came back on pve-edge and pve-sec.
+- Cleared RTR01's old host key on pve-client (it changed with the new RSA keys), ran the Cisco backup once, and kept copies as golden-2027-01-01 files. Sizes match earlier nights.
+- Wrote down what healthy looks like: [09-healthy-baseline.md](09-healthy-baseline.md).
 ---
 
 Next up: delete the parked Windows VMs after Jan 4, then the golden baseline (snapshots, known-good Cisco configs, a page of what healthy looks like). See the [roadmap](06-roadmap.md).
