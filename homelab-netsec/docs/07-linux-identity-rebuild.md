@@ -44,9 +44,10 @@ Decided Dec 27, revised Dec 28 with the second servers, backups, failover tests,
 | 6. dc02 | Done. Joined Dec 31. Replication passes both ways, internet DNS through FW02, idmap copied, sysvol pulled from dc01 every 5 minutes, second LDAP server on rad01, Wazuh agent, Kea hot standby (Jan 1) |
 | 7. rad02 | Done (Jan 1). Own cert and secret, second server on SW01 with deadtime, passed a test with rad01 stopped |
 | 8. Backups | Mostly done. Nightly Samba and weekly step-ca backups, weekly vzdump of every host to the 500GB USB, nightly Cisco configs. Restore boots, with the service start unverified offline. Still to do: copies off the VMs, a real second disk (#58), watch for the NFS hang (#59) |
-| 9 to 10 | Not started |
+| 9. Failover | Done (Jan 1). dc01 and rad01 shut down together: DNS, Kerberos, 802.1X and DHCP kept working on dc02 and rad02 after fixing the relay (#68). Recovery clean |
+| 10 | Not started |
 
-Details are in the [build log](04-build-log.md) and issues #55 to #67.
+Details are in the [build log](04-build-log.md) and issues #55 to #68.
 
 ## What replaces what
 

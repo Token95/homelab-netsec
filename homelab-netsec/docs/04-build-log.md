@@ -273,6 +273,19 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - The secret step first ran in the rad01 window ([issue #67](05-issues.md)). It changed rad01's secret on disk, and the new secret got echoed into my notes, along with the old one as SW01's type 7 string. Rotated both. rad01 and rad02 each got a fresh secret that was only ever printed on my own terminal, as a ready-made `radius-server host` line pasted straight into SW01. Every block from then on checks `hostname` first and refuses to run on the wrong box.
 - Test: stopped FreeRADIUS on rad01 and re-authenticated port 5. rad02 answered with Login OK, then rad01 went back on. rad01 was still logging in UTC while everything else is Eastern, so I fixed its timezone. Wazuh agent on rad02, reading radius.log and audit.log.
 
+## Day 15 (Jan 1) — phase 9: pve-edge "dies"
+
+- First, a second way in. Every SSH session jumped through dc01 on RTR01 port 2220, so losing dc01 would have cut me off from the lab exactly when I needed it. Added RTR01 port 2221 to dc02 (static NAT, a WAN-IN permit for my PC at sequence 16, and a logged deny at 26), and FW02's MGMT-PC SSH rule uses the DC01 alias.
+- The test: `qm shutdown` on dc01 and rad01 together, since both live on pve-edge and that host has failed before (#61). Results, with both off:
+  - DNS: works. The first lookup from CLIENT01 timed out on dc01, then the resolver moved to dc02.
+  - Kerberos: CLIENT01 got a fresh TGT from dc02 (`kinit -k` with its keytab).
+  - 802.1X: SW01 marked rad01 dead and rad02 gave Login OK, with the group check answered by dc02. rad02's LDAP tried dc01 first and waited out its 3-second timeout, long enough that the switch resent the request ("Ignoring duplicate packet ... unfinished request in ... ldap"). It worked, but slowly.
+  - DHCP: failed at first ([issue #68](05-issues.md)). CLIENT01 came back with only an IPv6 link-local address. dc02 logged "communication interrupted" but never moved to PARTNER-DOWN. tcpdump on dc02 showed FW02 relaying only to 10.10.20.10. dc02 could see those packets at all only because SW01 was flooding frames for dc01's aged-out MAC. The dc02 addition to the relay never took effect. Fixed the DHCRelay destination and applied it. dc02 then allocated 10.10.30.100 within seconds.
+  - Wazuh: dc01 and rad01 showed Disconnected on SEC01.
+  - SEC01: lost DNS completely, because its resolver only lists dc01.
+- Recovery: started both VMs. dc01's Kea synced from dc02, outage lease included, and both went back to HOT-STANDBY. SW01 shows both RADIUS servers UP, with rad01's "previous duration 120s" being the deadtime. `drs showrepl` ALL GOOD, and both Wazuh agents Active.
+- Found along the way: dc01 and ca01 were on UTC, like rad01. Set them to Eastern and rewrote the backup cron lines so they still run at the same real time. dc01's Samba backup went from `30 2 * * *` to `30 21 * * *`. ca01's step-ca backup went from `45 2 * * 0` to `45 21 * * 6`, a day change, since Sunday 02:45 UTC is Saturday evening in Eastern.
+
 ---
 
-Next up: phase 9 failover tests, then phase 10. Small stuff: auditd on the servers, delete the rad01 snapshot, old Wazuh agents, a step-ca cert for dc01 LDAPS. See the [roadmap](06-roadmap.md).
+Next up: fixes from phase 9 (SEC01 resolver gets dc02, a 1-second LDAP timeout on rad01 and rad02), then phase 10. Small stuff: auditd on the servers, delete the rad01 snapshot, old Wazuh agents, a step-ca cert for dc01 LDAPS. See the [roadmap](06-roadmap.md).
