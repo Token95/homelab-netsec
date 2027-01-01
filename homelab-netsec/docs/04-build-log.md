@@ -265,6 +265,14 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - dc02 went WAITING, SYNCING, READY, HOT-STANDBY and pulled CLIENT01's lease from dc01. Added 10.10.20.11 to FW02's DHCRelay destination. A renew on CLIENT01 now gives it both DNS servers. FW02's CLIENTS rules already point at the DC01 alias, which includes dc02.
 - The HA listener on 8001 has no authentication, and it takes lease commands. The SERVERS VLAN only holds servers, but TLS with step-ca certs on that channel goes on the list.
 
+## Day 15 (Jan 1) — rad02, phase 7 done
+
+- rad02 is VM 133 on pve-client (1 core, 1 GB, 16 GB), 10.10.20.31. The installer left no netplan file, so I wrote /etc/netplan/50-cloud-init.yaml by hand in the console, same name the installer uses elsewhere. Baseline: timezone, /etc/hosts with the full name, chrony from both DCs, auditd with `-b 8192`, guest agent. dc02 wasn't serving time yet, so it got the same `allow 10.10.0.0/16` as dc01.
+- Copied rad01's whole /etc/freeradius plus update-crl.sh and its cron to rad02 with tar over SSH, leaving out rad01's private key. ca01 issued rad02 its own 90-day cert (the template adds the CRL URL), and the eap module points at rad02.crt and rad02.key. The ldap module already lists dc01 and dc02.
+- rad02 has its own shared secret for SW01. SW01 got a second `radius-server host 10.10.20.31` line after rad01's, plus `radius-server dead-criteria time 5 tries 2` and `radius-server deadtime 2`, so a dead server gets skipped for 2 minutes instead of timing out on every login. 10.10.20.31 went into FW02's NPS01 alias.
+- The secret step first ran in the rad01 window ([issue #67](05-issues.md)). It changed rad01's secret on disk, and the new secret got echoed into my notes, along with the old one as SW01's type 7 string. Rotated both. rad01 and rad02 each got a fresh secret that was only ever printed on my own terminal, as a ready-made `radius-server host` line pasted straight into SW01. Every block from then on checks `hostname` first and refuses to run on the wrong box.
+- Test: stopped FreeRADIUS on rad01 and re-authenticated port 5. rad02 answered with Login OK, then rad01 went back on. rad01 was still logging in UTC while everything else is Eastern, so I fixed its timezone. Wazuh agent on rad02, reading radius.log and audit.log.
+
 ---
 
-Next up: phase 7 (rad02), then the phase 9 failover tests. Small stuff: auditd on the servers, delete the rad01 snapshot, old Wazuh agents, a step-ca cert for dc01 LDAPS. See the [roadmap](06-roadmap.md).
+Next up: phase 9 failover tests, then phase 10. Small stuff: auditd on the servers, delete the rad01 snapshot, old Wazuh agents, a step-ca cert for dc01 LDAPS. See the [roadmap](06-roadmap.md).

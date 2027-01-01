@@ -42,11 +42,11 @@ Decided Dec 27, revised Dec 28 with the second servers, backups, failover tests,
 | 4. rad01 | Done (Dec 30). EAP-TLS on port 5 with VLAN 30, CRL checking (a revoked cert is refused), and the NAC-Wired-Computers group check over LDAPS (a machine outside the group is rejected) |
 | 5. Join | CLIENT01 and SEC01 joined to the new domain (Dec 30). Wazuh agents on dc01, ca01 and rad01. Still to do: remove old agents 001, 002 and 004 |
 | 6. dc02 | Done. Joined Dec 31. Replication passes both ways, internet DNS through FW02, idmap copied, sysvol pulled from dc01 every 5 minutes, second LDAP server on rad01, Wazuh agent, Kea hot standby (Jan 1) |
-| 7. rad02 | Not started |
+| 7. rad02 | Done (Jan 1). Own cert and secret, second server on SW01 with deadtime, passed a test with rad01 stopped |
 | 8. Backups | Mostly done. Nightly Samba and weekly step-ca backups, weekly vzdump of every host to the 500GB USB, nightly Cisco configs. Restore boots, with the service start unverified offline. Still to do: copies off the VMs, a real second disk (#58), watch for the NFS hang (#59) |
 | 9 to 10 | Not started |
 
-Details are in the [build log](04-build-log.md) and issues #55 to #66.
+Details are in the [build log](04-build-log.md) and issues #55 to #67.
 
 ## What replaces what
 
