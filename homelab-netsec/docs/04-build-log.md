@@ -314,6 +314,11 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - The backup disk on pve-client had dropped during the move and its mount pointed at a device that no longer existed ([issue #70](05-issues.md)). Checked it with fsck (clean), remounted, and the NFS shares came back on pve-edge and pve-sec.
 - Cleared RTR01's old host key on pve-client (it changed with the new RSA keys), ran the Cisco backup once, and kept copies as golden-2027-01-01 files. Sizes match earlier nights.
 - Wrote down what healthy looks like: [09-healthy-baseline.md](09-healthy-baseline.md).
+
+## Day 15 (Jan 1) — cleanup and Wazuh passwords
+
+- Removed the last two RDP forwards from RTR01 (33892 and 33893). After the rebuild they pointed at rad01 and ca01, which took over the old Windows IPs. WAN-IN entries 30 and 60 got rewritten as 31 and 61 with only 8443, 2240 and 8444. The new entries went in before the old ones came out, so access never dropped.
+- Rotated the two Wazuh passwords that were still defaults: kibanaserver (the dashboard's indexer account) and wazuh-wui (the dashboard's API account). Both new passwords are random and were never printed. This 4.14 docker layout keeps the indexer certs and security config under /usr/share/wazuh-indexer/config/, not where older guides put them, so the first securityadmin run failed with "Could not find certificate file". Checked the mounts in docker-compose.yml, reran against config/certs and config/opensearch-security, and got "Done with success". Before that I confirmed internal_users.yml already held a non-default admin hash, since securityadmin loads every user in that file and could have reset admin. Both old defaults now get 401.
 ---
 
 Next up: delete the parked Windows VMs after Jan 4, then the golden baseline (snapshots, known-good Cisco configs, a page of what healthy looks like). See the [roadmap](06-roadmap.md).
