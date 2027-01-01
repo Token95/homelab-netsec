@@ -257,6 +257,14 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - Rebooted rad01 onto the new kernel in the midnight quiet window, after a Proxmox snapshot (pre-kernel-155 on VM 126, to delete after a day). FreeRADIUS came back on its own and CLIENT01 got Login OK.
 - CLIENT01's "audit: backlog limit exceeded": auditd wasn't installed, so nothing drained the kernel's 64-slot audit queue. The events were AppArmor bursts. Most were profile_replace from package installs reloading profiles (tonight's sssd and adcli), plus ALLOWED lines from sssd's complain-mode profile. Installed auditd, set `-b 8192` in /etc/audit/rules.d/00-backlog.rules, and added /var/log/audit/audit.log to the Wazuh agent with its own `<ossec_config>` block. Backlog sits at 0 now. dc01, dc02, ca01 and rad01 don't run auditd either, so it goes in the baseline for every new VM.
 
+## Day 15 (Jan 1) — Kea hot standby, phase 6 done
+
+- Housekeeping: deleted rad01's pre-kernel snapshot. Old Wazuh agents 001, 002 and 004 were already gone, and dc02 is agent 008. pve-edge's weekly vzdump job uses "all", so new VMs get picked up automatically.
+- Kea 2.4.1 in hot standby. Both DCs run the same config with the HA hook (libdhcp_ha plus libdhcp_lease_cmds): dc01 primary, dc02 standby, peers talking over Kea's own HTTP listener on port 8001 (multi-threaded, dedicated listener, so no kea-ctrl-agent). heartbeat-delay 10 s, max-response-delay 60 s, max-unacked-clients 0, so dc02 takes over a minute after dc01 stops answering. The DNS option now hands out both DCs. dc01's old config is saved as kea-dhcp4.conf.pre-ha.
+- dc02 failed to start the first time with "syntax error, unexpected end of file" at 1.1. Its config file had been truncated to zero bytes after the copy to dc01 was made, probably by a tee line pasted again without its heredoc. Copied dc01's working file back and changed this-server-name. I now check configs with `kea-dhcp4 -t ... && echo CONFIG OK || echo CONFIG BAD` instead of reading log lines.
+- dc02 went WAITING, SYNCING, READY, HOT-STANDBY and pulled CLIENT01's lease from dc01. Added 10.10.20.11 to FW02's DHCRelay destination. A renew on CLIENT01 now gives it both DNS servers. FW02's CLIENTS rules already point at the DC01 alias, which includes dc02.
+- The HA listener on 8001 has no authentication, and it takes lease commands. The SERVERS VLAN only holds servers, but TLS with step-ca certs on that channel goes on the list.
+
 ---
 
-Next up: finish phase 6 with Kea hot standby, then phase 7 (rad02). Small stuff: auditd on the servers, delete the rad01 snapshot, old Wazuh agents, a step-ca cert for dc01 LDAPS. See the [roadmap](06-roadmap.md).
+Next up: phase 7 (rad02), then the phase 9 failover tests. Small stuff: auditd on the servers, delete the rad01 snapshot, old Wazuh agents, a step-ca cert for dc01 LDAPS. See the [roadmap](06-roadmap.md).
