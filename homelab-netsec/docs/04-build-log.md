@@ -305,8 +305,8 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - RTR01 came up as "Router" with an empty config. The config register was 0x2142, which skips the saved config at boot. It was likely left over from a previous owner's password recovery, and it never showed up before because RTR01 hadn't rebooted since I set it up. The startup config was fine. `copy startup-config running-config` brought everything back, then `config-register 0x2102` and `write memory`. SSH was off because the RSA keys hadn't loaded, so I generated new ones ([issue #69](05-issues.md)).
 - CLIENT01's USB adapter went back into SW01 Gi0/4, a Proxmox trunk, and pve-client's own NIC ended up somewhere else. Found it by matching MACs: the adapter's MAC (the one in the RADIUS Login OK lines) showed on Gi0/4. Moved the cables around and restarted wpa_supplicant on CLIENT01. Port 5 is back to Authz Success.
 - Health check after: 802.1X authorized, both RADIUS servers UP, all 7 Wazuh agents Active, `drs showrepl` ALL GOOD, Kea in hot-standby.
-- Still down: the fiber half of Po2 (RTR01 Gi0/0/2 to SW01 Gi0/25). The bundle runs on copper until I reseat it.
+- The fiber half of Po2 was down too. The two SFPs on SW01 had swapped places: Gi0/25 held the CWDM-SFP-1610 long-haul optic (Tx +1.9 dBm into RTR01's SX, and err-disabled for link-flap), and the SX sat in Gi0/26. Swapped them back, and both Gi0/6 and Gi0/25 are bundled again. `show interfaces Gi0/25 transceiver` gave it away: an SX doesn't send at +1.9 dBm. The Type column in `show interfaces status` says which optic is in a port.
 
 ---
 
-Next up: reseat the Po2 fiber, delete the parked Windows VMs after Jan 4, then the golden baseline (snapshots, known-good Cisco configs, a page of what healthy looks like). See the [roadmap](06-roadmap.md).
+Next up: delete the parked Windows VMs after Jan 4, then the golden baseline (snapshots, known-good Cisco configs, a page of what healthy looks like). See the [roadmap](06-roadmap.md).
