@@ -286,6 +286,27 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - Recovery: started both VMs. dc01's Kea synced from dc02, outage lease included, and both went back to HOT-STANDBY. SW01 shows both RADIUS servers UP, with rad01's "previous duration 120s" being the deadtime. `drs showrepl` ALL GOOD, and both Wazuh agents Active.
 - Found along the way: dc01 and ca01 were on UTC, like rad01. Set them to Eastern and rewrote the backup cron lines so they still run at the same real time. dc01's Samba backup went from `30 2 * * *` to `30 21 * * *`. ca01's step-ca backup went from `45 2 * * 0` to `45 21 * * 6`, a day change, since Sunday 02:45 UTC is Saturday evening in Eastern.
 
+
+## Day 15 (Jan 1) — fixes, MFA on Proxmox, phase 10 rules
+
+- Phase 9 fixes: SEC01's resolver lists dc01 and dc02, and rad01 and rad02 give up on an LDAP server after 1 second instead of 3.
+- TOTP on the web UIs of pve-edge, pve-client and pve-sec, with recovery keys on paper. If a phone is lost, `pveum user tfa delete root@pam` from the host console removes it.
+- auditd on dc01, dc02, ca01 and rad01, with `-b 8192`, and audit.log shipped by each Wazuh agent. Every Linux box in the lab now has it.
+- Phase 10 rules on SEC01, group identity_ha:
+  - 100420: replication check failing. Each DC runs /usr/local/sbin/drs-check.sh at 7 past the hour. It runs `samba-tool drs showrepl --summary` and logs `drs-check: OK` or `drs-check: FAILED ...` to syslog, and the agents pick it up through journald. My first version matched `drs-check:` in a regex, which never fires, because Wazuh strips the program name off a syslog line before the rules see it. The working rule uses `<program_name>drs-check</program_name>` plus `<match>FAILED</match>`. Tested with wazuh-logtest.
+  - 100421: Kea moved to PARTNER-DOWN, so DHCP failover is live. Kea logs to syslog, and the journal already had today's real transition, which matched in wazuh-logtest.
+  - 100422 (level 12): a DC, RADIUS server or ca01 agent disconnected, built on rule 504. It got a real test sooner than planned, because it fired for rad01 and dc02 when the lab went down during the move below.
+  - The old Windows rules 100200 and 100201 were already gone. 100310 and 100311 stay for when a Windows machine joins. 100001 is the sample rule from the Wazuh docs and only fires for 1.1.1.1. It sits alone in its group, so it stays until I clean up that group properly.
+- dc02 didn't have `log level = 1 auth_audit:3 auth_json_audit:3` in smb.conf, and its agent didn't read log.samba, so the Samba auth-failure rules only covered dc01. smb.conf is local to each DC and doesn't replicate. Added both on dc02.
+
+## Day 15 (Jan 1) — moving the lab, and RTR01 booting blank
+
+- Moved all the hardware. Afterward pve-client, RTR01 and port 5 were down.
+- RTR01 came up as "Router" with an empty config. The config register was 0x2142, which skips the saved config at boot. It was likely left over from a previous owner's password recovery, and it never showed up before because RTR01 hadn't rebooted since I set it up. The startup config was fine. `copy startup-config running-config` brought everything back, then `config-register 0x2102` and `write memory`. SSH was off because the RSA keys hadn't loaded, so I generated new ones ([issue #69](05-issues.md)).
+- CLIENT01's USB adapter went back into SW01 Gi0/4, a Proxmox trunk, and pve-client's own NIC ended up somewhere else. Found it by matching MACs: the adapter's MAC (the one in the RADIUS Login OK lines) showed on Gi0/4. Moved the cables around and restarted wpa_supplicant on CLIENT01. Port 5 is back to Authz Success.
+- Health check after: 802.1X authorized, both RADIUS servers UP, all 7 Wazuh agents Active, `drs showrepl` ALL GOOD, Kea in hot-standby.
+- Still down: the fiber half of Po2 (RTR01 Gi0/0/2 to SW01 Gi0/25). The bundle runs on copper until I reseat it.
+
 ---
 
-Next up: fixes from phase 9 (SEC01 resolver gets dc02, a 1-second LDAP timeout on rad01 and rad02), then phase 10. Small stuff: auditd on the servers, delete the rad01 snapshot, old Wazuh agents, a step-ca cert for dc01 LDAPS. See the [roadmap](06-roadmap.md).
+Next up: reseat the Po2 fiber, delete the parked Windows VMs after Jan 4, then the golden baseline (snapshots, known-good Cisco configs, a page of what healthy looks like). See the [roadmap](06-roadmap.md).
