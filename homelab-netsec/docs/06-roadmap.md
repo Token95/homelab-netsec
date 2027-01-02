@@ -9,7 +9,7 @@ What's built is in the [build log](04-build-log.md). This is what's coming, roug
 - pve-edge's USB NIC: check the watchdog log (`journalctl -t nic-watchdog`) and plan a better adapter or a powered hub ([issue #61](05-issues.md)).
 - Delete the VyOS VM, the old Windows VMs and their snapshots once the new stack has run a week.
 - Firewall alert cleanup ([issue #50](05-issues.md)): remove rule 100302, add a saved Discover view for FW02 blocks, tune noisy blocks.
-- Build a small VM on VLAN 50 and prove RED isolation.
+- RED isolation proven Jan 1 with red01 (CT 500), alerts 100300 and 100301 fire (#71).
 - Change the Wazuh API (wazuh-wui) and kibanaserver passwords from the shipped defaults.
 - DHCP reservation for the management PC at 192.168.86.250 ([issue #44](05-issues.md)). Its wired link dropped once tonight, and on Wi-Fi it gets a different address that the ACLs block.
 - Reboot FW02 once and confirm WAN keeps 10.10.100.2 ([issue #47](05-issues.md)).

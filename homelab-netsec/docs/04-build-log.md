@@ -327,6 +327,13 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - Samba: files in /var/lib/samba/private/tls (key 600 root), and `tls enabled`, `tls keyfile`, `tls certfile` and `tls cafile` in [global]. smb.conf.pre-ldaps is the rollback. `openssl s_client -connect <dc>:636 -CAfile <root>` gives "Verify return code: 0 (ok)" on both DCs.
 - Port 5 re-authenticated after the trim: Login OK at 7:05 PM, so the group lookup now runs over LDAPS with only my CA trusted.
 - The DC certs expire April 1. They need a renewal timer before then.
+
+## Day 15 (Jan 1) — RED isolation test
+
+- Built red01, a Debian 12 container (CT 500 on pve-sec, 512 MB, VLAN 50, no password, driven with `pct exec`).
+- It took four fixes to get a lease and an alert ([issue #71](05-issues.md)): RED's interface on FW02, a DHCRelay relay for RED, dnsmasq disabled (it was holding the DHCP port), and logging on RED-block-private.
+- Result: red01 reached none of dc01, ca01, rad01, SEC01, CLIENT01, SW01 and RTR01 management, the Google Wifi, pve-edge or RTR01's WAN side. The internet stays open for tool updates. Every attempt raised 100300 (RED to lab) or 100301 (RED to home) at level 12.
+- Also spotted in FW02's live log: CLIENT01 keeps trying to reach ca01 on 8443 and hits default deny. Something there is trying to talk to step-ca. To look at.
 ---
 
-Next up: delete the parked Windows VMs after Jan 4, then the golden baseline (snapshots, known-good Cisco configs, a page of what healthy looks like). See the [roadmap](06-roadmap.md).
+Next up: CLIENT01's blocked calls to ca01:8443, the new SSDs (the enclosures can't read them), delete the parked Windows VMs after Jan 4, then the redesign. See the [roadmap](06-roadmap.md).
