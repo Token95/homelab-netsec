@@ -334,6 +334,14 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 - It took four fixes to get a lease and an alert ([issue #71](05-issues.md)): RED's interface on FW02, a DHCRelay relay for RED, dnsmasq disabled (it was holding the DHCP port), and logging on RED-block-private.
 - Result: red01 reached none of dc01, ca01, rad01, SEC01, CLIENT01, SW01 and RTR01 management, the Google Wifi, pve-edge or RTR01's WAN side. The internet stays open for tool updates. Every attempt raised 100300 (RED to lab) or 100301 (RED to home) at level 12.
 - Also spotted in FW02's live log: CLIENT01 keeps trying to reach ca01 on 8443 and hits default deny. Something there is trying to talk to step-ca. To look at.
+
+## Day 15 (Jan 1) — backups that can't fail quietly (#70 follow-up)
+
+- pve-client already had `is_mountpoint /mnt/usb-backup` on the usb-backup storage, and cisco-backup.sh already checked `mountpoint -q`. Neither would have caught today's failure, because the dead disk still counted as mounted.
+- cisco-backup.sh now also proves it can write (touch and remove a test file) and logs `cisco-backup: FAILED` if not. The NFS exports for pve-edge and pve-sec got `mp=/mnt/usb-backup`, so they're only served while the disk is mounted, instead of exporting a bare folder on pve-client's system disk.
+- dc01 and ca01 back up to /var/backups on the VMs themselves (vzdump carries those to USB weekly). Their cron lines now end in `&& logger -t <job> OK || logger -t <job> FAILED`. Ran both once by hand.
+- Wazuh rule 100423 (level 10): program samba-backup, stepca-backup or cisco-backup with FAILED. Tested with wazuh-logtest.
+- Gap: the Proxmox hosts have no Wazuh agent, so a cisco-backup failure only lands in pve-client's journal. Agents on the hypervisors go on the roadmap.
 ---
 
 Next up: CLIENT01's blocked calls to ca01:8443, the new SSDs (the enclosures can't read them), delete the parked Windows VMs after Jan 4, then the redesign. See the [roadmap](06-roadmap.md).
