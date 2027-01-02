@@ -319,6 +319,14 @@ Built OPNsense 26.7 as FW02 (VM 150 on pve-client, 4 GB, starts on boot) and mov
 
 - Removed the last two RDP forwards from RTR01 (33892 and 33893). After the rebuild they pointed at rad01 and ca01, which took over the old Windows IPs. WAN-IN entries 30 and 60 got rewritten as 31 and 61 with only 8443, 2240 and 8444. The new entries went in before the old ones came out, so access never dropped.
 - Rotated the two Wazuh passwords that were still defaults: kibanaserver (the dashboard's indexer account) and wazuh-wui (the dashboard's API account). Both new passwords are random and were never printed. This 4.14 docker layout keeps the indexer certs and security config under /usr/share/wazuh-indexer/config/, not where older guides put them, so the first securityadmin run failed with "Could not find certificate file". Checked the mounts in docker-compose.yml, reran against config/certs and config/opensearch-security, and got "Done with success". Before that I confirmed internal_users.yml already held a non-default admin hash, since securityadmin loads every user in that file and could have reset admin. Both old defaults now get 401.
+
+## Day 15 (Jan 1) — step-ca certs for LDAPS
+
+- Until now each DC served the self-signed cert Samba made on first start, and rad01 and rad02 trusted a bundle of the two. ca01 issued 90-day certs for dc01 and dc02 with the short name, FQDN and IP as SANs. The .crt from `step ca certificate` includes the intermediate.
+- Order, so 802.1X never broke: added the step-ca root to the rads' existing trust file (samba-dcs-ca.pem) and restarted them, switched dc02 (the standby), checked from rad01 that its bundle verified dc02, switched dc01, then cut the trust file down to the step-ca root alone.
+- Samba: files in /var/lib/samba/private/tls (key 600 root), and `tls enabled`, `tls keyfile`, `tls certfile` and `tls cafile` in [global]. smb.conf.pre-ldaps is the rollback. `openssl s_client -connect <dc>:636 -CAfile <root>` gives "Verify return code: 0 (ok)" on both DCs.
+- Port 5 re-authenticated after the trim: Login OK at 7:05 PM, so the group lookup now runs over LDAPS with only my CA trusted.
+- The DC certs expire April 1. They need a renewal timer before then.
 ---
 
 Next up: delete the parked Windows VMs after Jan 4, then the golden baseline (snapshots, known-good Cisco configs, a page of what healthy looks like). See the [roadmap](06-roadmap.md).
